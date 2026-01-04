@@ -1,0 +1,10 @@
+polars>=0.20
+pandas>=2.0
+numpy
+scikit-learn
+lightgbm
+mlflow
+fastapi
+uvicorn
+pydantic
+pyyaml
