@@ -29,6 +29,8 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.
 - Input feature-distribution drift monitoring using PSI, with configurable warning/critical thresholds and missingness tracking.
 - Delayed-label performance monitoring by prediction cohort: ROC-AUC, PR-AUC, Brier score, precision, recall, F1, churn prevalence, and prediction rate.
+- SQLite persistence for monitoring snapshots, with API endpoints to record and retrieve monitoring history.
+- Streamlit dashboard for run history, delayed-label performance trends, and latest feature-drift details.
 - Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report
@@ -76,7 +78,7 @@ PYTHONPATH=src python -m churn_ml.train
 PYTHONPATH=src uvicorn churn_ml.api:app --reload
 ```
 
-Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. API documentation: http://127.0.0.1:8000/docs.
+Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. API documentation: http://127.0.0.1:8000/docs. In a second terminal, launch the local monitoring dashboard with `PYTHONPATH=src streamlit run dashboard.py`.
 
 ## Evaluation methodology
 
@@ -93,7 +95,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## API example
 
-POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing.
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/runs` stores a computed `feature_drift` or `delayed_performance` result in the local SQLite history; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
 
 Example request body:
 
@@ -120,9 +122,11 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.
 - [x] Initial input data-drift monitoring using PSI and missingness rates.
 - [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
-- [ ] Operational alerting, persistence, and dashboarding for monitoring results.
+- [x] Local SQLite persistence and API endpoints for monitoring history.
+- [x] Initial Streamlit dashboard for monitoring history, performance trends, and latest drift details.
+- [ ] Operational alerting and production-grade shared persistence.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
 ## Responsible use
 
-Educational reference implementation, not a production-ready customer decision system. Operational use requires authentication, authorization, observability, privacy/security review, governance, monitoring, and human oversight for consequential customer actions. Avoid treating a risk score as a statement of customer intent or using it as the sole basis for customer treatment.
+Educational reference implementation, not a production-ready customer decision system. The local monitoring API and SQLite store are an educational prototype and are not authenticated or designed for concurrent multi-instance production use. Operational use requires authentication, authorization, managed persistence, observability, privacy/security review, governance, monitoring, and human oversight for consequential customer actions. Avoid treating a risk score as a statement of customer intent or using it as the sole basis for customer treatment.
