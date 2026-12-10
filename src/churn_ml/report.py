@@ -12,7 +12,7 @@ FEATURE_LABELS = {
     "auto_pay": "automatic payment",
 }
 
-def build_customer_report(churn_probability: float, explanations: list[dict[str, Any]], customer_id: str = "Not provided") -> str:
+def build_customer_report(churn_probability: float, explanations: list[dict[str, Any]], customer_id: str = "Not provided", context_summary: dict[str, Any] | None = None) -> str:
     """Build a deterministic Markdown report from model output and contributions."""
     if not 0 <= churn_probability <= 1:
         raise ValueError("churn_probability must be between 0 and 1")
