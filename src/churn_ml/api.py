@@ -1,14 +1,11 @@
 """Minimal HTTP inference and customer-report API."""
 from __future__ import annotations
-
 import os
 from pathlib import Path
-
 import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
-
 from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
 from churn_ml.report import build_customer_report
@@ -17,7 +14,6 @@ from churn_ml.context import summarize_customer_context
 
 MODEL_PATH = Path(os.getenv("CHURN_MODEL_PATH", "artifacts/churn_model.joblib"))
 app = FastAPI(title="Customer Health & Churn Intelligence API", version="0.2.0")
-
 
 class PredictionRequest(BaseModel):
     tenure_months: int = Field(ge=0, le=120)
@@ -28,19 +24,16 @@ class PredictionRequest(BaseModel):
     contract_type: str = Field(pattern="^(monthly|annual)$")
     auto_pay: int = Field(ge=0, le=1)
 
-
 def _load_model():
     if not MODEL_PATH.exists():
         raise HTTPException(status_code=503, detail="Model artifact not found. Train the model first.")
     return joblib.load(MODEL_PATH)
 
-
 def _predict_features(request: PredictionRequest):
-    features = prepare_features(pd.DataFrame([request.model_dump()]))
+    features = prepare_features(pd.DataFrame([request.model_dump(exclude={"customer_id", "context_events"})]))
     model = _load_model()
     probability = float(model.predict_proba(features)[0, 1])
     return model, features, probability
-
 
 class CustomerContextEvent(BaseModel):
     event_date: str
@@ -51,26 +44,21 @@ class CustomerContextEvent(BaseModel):
     resolution_status: str
     follow_up_required: bool | None = None
 
-
 class ReportRequest(PredictionRequest):
     customer_id: str = "Not provided"
     context_events: list[CustomerContextEvent] = Field(default_factory=list)
-
 
 class RiskSnapshot(BaseModel):
     snapshot_date: str
     churn_probability: float = Field(ge=0, le=1)
 
-
 class TrajectoryRequest(BaseModel):
     customer_id: str
     snapshots: list[RiskSnapshot] = Field(min_length=1)
 
-
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": MODEL_PATH.exists()}
-
 
 @app.post("/predict")
 def predict(request: PredictionRequest):
@@ -78,20 +66,22 @@ def predict(request: PredictionRequest):
     band = "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low"
     return {"churn_probability": probability, "risk_band": band}
 
-
 @app.post("/report")
 def customer_report(request: ReportRequest):
     model, features, probability = _predict_features(request)
     explanations = explain_customer(model, features, top_n=5)
-    context = summarize_customer_context([event.model_dump() for event in request.context_events])\n    report = build_customer_report(probability, explanations, customer_id=request.customer_id, context_summary=context)
+    context = summarize_customer_context([event.model_dump() for event in request.context_events])
+    report = build_customer_report(
+        probability, explanations, customer_id=request.customer_id, context_summary=context
+    )
     return {
-        "customer_id": request.customer_id,\n        "qualitative_context": context,
+        "customer_id": request.customer_id,
+        "qualitative_context": context,
         "churn_probability": probability,
         "risk_band": "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low",
         "feature_contributions": explanations,
         "report_markdown": report,
     }
-
 
 @app.post("/trajectory")
 def customer_trajectory(request: TrajectoryRequest):
