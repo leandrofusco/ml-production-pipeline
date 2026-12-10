@@ -13,6 +13,7 @@ from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
 from churn_ml.report import build_customer_report
 from churn_ml.trajectory import summarize_risk_trajectory
+from churn_ml.context import summarize_customer_context
 
 MODEL_PATH = Path(os.getenv("CHURN_MODEL_PATH", "artifacts/churn_model.joblib"))
 app = FastAPI(title="Customer Health & Churn Intelligence API", version="0.2.0")
@@ -41,6 +42,21 @@ def _predict_features(request: PredictionRequest):
     return model, features, probability
 
 
+class CustomerContextEvent(BaseModel):
+    event_date: str
+    source: str
+    product_area: str
+    topic: str
+    summary: str
+    resolution_status: str
+    follow_up_required: bool = False
+
+
+class ReportRequest(PredictionRequest):
+    customer_id: str = "Not provided"
+    context_events: list[CustomerContextEvent] = Field(default_factory=list)
+
+
 class RiskSnapshot(BaseModel):
     snapshot_date: str
     churn_probability: float = Field(ge=0, le=1)
@@ -64,12 +80,12 @@ def predict(request: PredictionRequest):
 
 
 @app.post("/report")
-def customer_report(request: PredictionRequest, customer_id: str = "Not provided"):
+def customer_report(request: ReportRequest):
     model, features, probability = _predict_features(request)
     explanations = explain_customer(model, features, top_n=5)
-    report = build_customer_report(probability, explanations, customer_id=customer_id)
+    context = summarize_customer_context([event.model_dump() for event in request.context_events])\n    report = build_customer_report(probability, explanations, customer_id=request.customer_id, context_summary=context)
     return {
-        "customer_id": customer_id,
+        "customer_id": request.customer_id,\n        "qualitative_context": context,
         "churn_probability": probability,
         "risk_band": "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low",
         "feature_contributions": explanations,
