@@ -78,7 +78,7 @@ PYTHONPATH=src python -m churn_ml.train
 PYTHONPATH=src uvicorn churn_ml.api:app --reload
 ```
 
-Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. API documentation: http://127.0.0.1:8000/docs. In a second terminal, launch the local monitoring dashboard with `PYTHONPATH=src streamlit run dashboard.py`.
+Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. Generate reproducible drift and delayed-performance monitoring records from the trained model with `PYTHONPATH=src python scripts/run_monitoring_demo.py`; this writes two monitoring runs to `artifacts/monitoring_history.db`. API documentation: http://127.0.0.1:8000/docs. In a second terminal, launch the local monitoring dashboard with `PYTHONPATH=src streamlit run dashboard.py`.
 
 ## Evaluation methodology
 
@@ -124,6 +124,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
 - [x] Local SQLite persistence and API endpoints for monitoring history.
 - [x] Initial Streamlit dashboard for monitoring history, performance trends, and latest drift details.
+- [x] Reproducible synthetic monitoring demo that calculates and persists feature drift and delayed-label performance from a trained model.
 - [ ] Automated scheduling/data ingestion, operational alerting, and production-grade shared persistence.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
