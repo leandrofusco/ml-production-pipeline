@@ -18,6 +18,11 @@ jobs:
         run: |
           python -m pip install --upgrade pip
           pip install -r requirements.txt
+      - name: Smoke test model training
+        run: |
+          MLFLOW_TRACKING_URI=file:/tmp/churn-mlflow PYTHONPATH=src python -m churn_ml.train --rows 1200 --output-dir /tmp/churn-artifacts
+          test -s /tmp/churn-artifacts/churn_model.joblib
+          test -s /tmp/churn-artifacts/metrics.json
       - name: Run tests
         run: PYTHONPATH=src pytest -q
       - name: Build Docker image
