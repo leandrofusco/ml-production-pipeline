@@ -49,7 +49,7 @@ class CustomerContextEvent(BaseModel):
     topic: str
     summary: str
     resolution_status: str
-    follow_up_required: bool = False
+    follow_up_required: bool | None = None
 
 
 class ReportRequest(PredictionRequest):
