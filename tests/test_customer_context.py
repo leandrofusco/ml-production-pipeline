@@ -27,3 +27,20 @@ def test_context_rejects_unknown_status():
              "resolution_status": "maybe"}
     with pytest.raises(ValueError):
         summarize_customer_context([event])
+
+from churn_ml.report import build_customer_report
+
+def test_report_displays_qualitative_context_separately_from_model_features():
+    context = summarize_customer_context([{
+        "event_date": "2025-02-10",
+        "source": "customer_meeting",
+        "product_area": "ERP",
+        "topic": "assembly_management",
+        "summary": "Customer reported an unresolved workflow issue.",
+        "resolution_status": "unresolved",
+    }])
+    report = build_customer_report(0.61, [], customer_id="synthetic-42", context_summary=context)
+    assert "Model evidence" in report
+    assert "Relationship context" in report
+    assert "unresolved workflow issue" in report
+    assert "not automatically model features" in report
