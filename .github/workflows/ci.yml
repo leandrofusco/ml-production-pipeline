@@ -24,6 +24,9 @@ jobs:
           test -s /tmp/churn-artifacts/churn_model.joblib
           test -s /tmp/churn-artifacts/metrics.json
       - name: Run tests
-        run: PYTHONPATH=src pytest -q
+        env:
+          PYTHONPATH: src
+          CHURN_MODEL_PATH: /tmp/churn-artifacts/churn_model.joblib
+        run: pytest -q
       - name: Build Docker image
         run: docker build -t customer-health-churn-intelligence:ci .
