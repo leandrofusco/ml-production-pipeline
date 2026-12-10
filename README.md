@@ -23,7 +23,11 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - LightGBM binary classifier and validation-only operating-threshold selection.
 - Future test evaluation: ROC-AUC, PR-AUC, Brier score, precision, recall, and F1.
 - MLflow tracking for parameters, metrics, and artifacts.
-- FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.\n- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.\n- Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.\n- Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.\n- Request validation, unit tests, Docker, and GitHub Actions CI.
+- FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.
+- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.
+- Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.
+- Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.
+- Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report
 
@@ -38,7 +42,7 @@ A useful report should answer:
 
 For healthy customers, the report should also make positive signals visible and support ongoing adoption and relationship-strengthening actions—not only flag customers who may churn.
 
-The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory and nearest-peer comparison utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and integration with the organization's intervention-outcome measurement process. The reference implementation keeps qualitative records separate from model features unless a separately documented feature-engineering decision promotes selected structured signals into training.
+The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory, nearest-peer comparison, and structured qualitative-context utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and integration with the organization's intervention-outcome measurement process. The reference implementation keeps qualitative records separate from model features unless a separately documented feature-engineering decision promotes selected structured signals into training.
 
 ## Current prototype vs. target capability
 
@@ -53,9 +57,9 @@ Historical behavioral patterns -> Feature preparation -> Temporal train/validati
                                                         |
                                             Customer churn-risk estimate
                                                         |
-                                      (planned) longitudinal risk trajectory
+                                      Customer-risk trajectory and customer context
                                                         |
-                                      (planned) customer-success action policy
+                                      Human-reviewed customer-success actions
 ```
 
 ## Quickstart
@@ -83,7 +87,9 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## API example
 
-POST `/predict` returns a churn probability and illustrative risk band. POST `/report` returns the same estimate plus the top five signed feature contributions and a business-readable Markdown report. Both endpoints accept the same customer feature payload. POST `/trajectory` accepts a customer ID and a list of dated churn-probability snapshots, then summarizes whether the estimated risk is increasing, stable, or decreasing.\n\nExample request body:
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing.
+
+Example request body:
 
 ```json
 {
@@ -105,7 +111,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Longitudinal risk trajectory utility (increasing / stable / decreasing); persistence and orchestration remain future work.
 - [x] Nearest behavioral peers using scaled numeric and categorical features; cohort validation and business interpretation remain future work.
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
-- [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.\n- [ ] Optional feature engineering from validated structured meeting signals, with point-in-time availability and leakage controls.
+- [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.
 - [ ] Data drift and delayed performance monitoring.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
