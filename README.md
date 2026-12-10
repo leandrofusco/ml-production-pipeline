@@ -25,7 +25,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - MLflow tracking for parameters, metrics, and artifacts.
 - FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.\n- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.\n- Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.\n- Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.\n- Request validation, unit tests, Docker, and GitHub Actions CI.
 
-## Per-customer intelligence report (target capability)
+## Per-customer intelligence report
 
 A probability alone is not a sufficient business deliverable. The intended output includes an automatically generated report for each customer, highlighting the most relevant and informative features behind that customer's estimate and translating them into a concise behavioral context.
 
@@ -104,7 +104,8 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Per-customer report with LightGBM TreeSHAP contributions, observed values, and business-readable context.
 - [x] Longitudinal risk trajectory utility (increasing / stable / decreasing); persistence and orchestration remain future work.
 - [x] Nearest behavioral peers using scaled numeric and categorical features; cohort validation and business interpretation remain future work.
-- [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.\n- [ ] Optional feature engineering from validated structured meeting signals, with point-in-time availability and leakage controls.
+- [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
+- [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.\n- [ ] Optional feature engineering from validated structured meeting signals, with point-in-time availability and leakage controls.
 - [ ] Data drift and delayed performance monitoring.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
