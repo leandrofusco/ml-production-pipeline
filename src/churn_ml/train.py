@@ -2,7 +2,7 @@
 from __future__ import annotations
 import argparse,json
 from pathlib import Path
-import joblib,mlflow,pandas as pd
+import joblib,mlflow,numpy as np,pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.metrics import average_precision_score,brier_score_loss,f1_score,precision_score,recall_score,roc_auc_score
 from churn_ml.data import make_synthetic_churn_data
@@ -10,6 +10,7 @@ from churn_ml.features import FEATURE_COLUMNS,TARGET,prepare_features,temporal_t
 
 def select_f1_threshold(y_true,probabilities)->float:
     """Select a demonstration threshold using validation data only."""
+    probabilities=np.asarray(probabilities,dtype=float)
     candidates=[i/100 for i in range(5,96,5)]
     scores=[(f1_score(y_true,probabilities>=t,zero_division=0),t) for t in candidates]
     return float(max(scores,key=lambda item:(item[0],item[1]))[1])
