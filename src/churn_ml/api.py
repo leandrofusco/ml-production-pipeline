@@ -8,6 +8,7 @@ from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 from typing import Literal
 from churn_ml.monitoring_store import load_monitoring_runs, save_monitoring_run
+from churn_ml.monitoring_service import run_and_store_feature_drift, run_and_store_delayed_performance
 from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
 from churn_ml.report import build_customer_report
@@ -50,6 +51,15 @@ class ReportRequest(PredictionRequest):
     customer_id: str = "Not provided"
     context_events: list[CustomerContextEvent] = Field(default_factory=list)
 
+class FeatureDriftRequest(BaseModel):
+    reference_rows: list[dict] = Field(min_length=1)
+    current_rows: list[dict] = Field(min_length=1)
+
+class DelayedPerformanceRequest(BaseModel):
+    prediction_rows: list[dict] = Field(min_length=1)
+    threshold: float = Field(default=0.5, ge=0, le=1)
+    period: str = "M"
+
 class MonitoringRunRequest(BaseModel):
     monitor_type: Literal["feature_drift", "delayed_performance"]
     result: dict
@@ -61,6 +71,22 @@ class RiskSnapshot(BaseModel):
 class TrajectoryRequest(BaseModel):
     customer_id: str
     snapshots: list[RiskSnapshot] = Field(min_length=1)
+
+@app.post("/monitoring/feature-drift")
+def calculate_and_record_feature_drift(request: FeatureDriftRequest):
+    try:
+        return run_and_store_feature_drift(request.reference_rows, request.current_rows)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+@app.post("/monitoring/performance")
+def calculate_and_record_performance(request: DelayedPerformanceRequest):
+    try:
+        return run_and_store_delayed_performance(
+            request.prediction_rows, threshold=request.threshold, period=request.period
+        )
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 @app.post("/monitoring/runs")
 def record_monitoring_run(request: MonitoringRunRequest):
