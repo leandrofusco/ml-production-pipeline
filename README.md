@@ -23,7 +23,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - LightGBM binary classifier and validation-only operating-threshold selection.
 - Future test evaluation: ROC-AUC, PR-AUC, Brier score, precision, recall, and F1.
 - MLflow tracking for parameters, metrics, and artifacts.
-- FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.\n- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.\n- Request validation, unit tests, Docker, and GitHub Actions CI.
+- FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.\n- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.\n- Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.\n- Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.\n- Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report (target capability)
 
@@ -38,7 +38,7 @@ A useful report should answer:
 
 For healthy customers, the report should also make positive signals visible and support ongoing adoption and relationship-strengthening actions—not only flag customers who may churn.
 
-The current repository does not yet generate these reports. This section describes the intended product capability; feature-attribution methods, report generation, and action guidance remain on the roadmap.
+The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory and nearest-peer comparison utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and an intervention policy.
 
 ## Current prototype vs. target capability
 
@@ -102,8 +102,8 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
 - [x] Per-customer report with LightGBM TreeSHAP contributions, observed values, and business-readable context.
-- [ ] Longitudinal customer snapshots and risk trajectory (increasing / stable / decreasing).
-- [ ] Similar-customer cohort analysis to contextualize behavioral patterns.
+- [x] Longitudinal risk trajectory utility (increasing / stable / decreasing); persistence and orchestration remain future work.
+- [x] Nearest behavioral peers using scaled numeric and categorical features; cohort validation and business interpretation remain future work.
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
 - [ ] Data drift and delayed performance monitoring.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
