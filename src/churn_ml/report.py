@@ -12,8 +12,13 @@ FEATURE_LABELS = {
     "auto_pay": "automatic payment",
 }
 
-def build_customer_report(churn_probability: float, explanations: list[dict[str, Any]], customer_id: str = "Not provided", context_summary: dict[str, Any] | None = None) -> str:
-    """Build a deterministic Markdown report from model output and contributions."""
+def build_customer_report(
+    churn_probability: float,
+    explanations: list[dict[str, Any]],
+    customer_id: str = "Not provided",
+    context_summary: dict[str, Any] | None = None,
+) -> str:
+    """Build a deterministic report separating model evidence from business context."""
     if not 0 <= churn_probability <= 1:
         raise ValueError("churn_probability must be between 0 and 1")
     if churn_probability >= 0.7:
@@ -22,13 +27,14 @@ def build_customer_report(churn_probability: float, explanations: list[dict[str,
         band = "Moderate estimated risk"
     else:
         band = "Lower estimated risk"
+
     lines = [
         f"# Customer health report — {customer_id}",
         "",
         f"**Estimated churn probability:** {churn_probability:.1%}",
         f"**Illustrative risk band:** {band}",
         "",
-        "## Most relevant model signals",
+        "## Model evidence — features used in prediction",
         "",
     ]
     if not explanations:
@@ -41,17 +47,32 @@ def build_customer_report(churn_probability: float, explanations: list[dict[str,
                 f"{item['direction']} the model's churn score "
                 f"(contribution: {item['contribution']:+.4f})."
             )
+
+    if context_summary is not None:
+        lines.extend(["", "## Relationship context — complementary information", ""])
+        events = context_summary.get("events", [])
+        if not events:
+            lines.append("No meeting or relationship events were supplied.")
+        else:
+            for event in events:
+                lines.append(
+                    f"- **{event['event_date']} — {event['product_area']} / {event['topic']}** "
+                    f"({event['resolution_status']}): {event['summary']}"
+                )
+                if event.get("follow_up_required"):
+                    lines.append("  - Follow-up indicated.")
+        lines.extend(["", context_summary.get("note", "")])
+
     lines.extend([
         "",
-        "## Business context",
+        "## Business interpretation",
         "",
-        "These signals describe patterns used by the predictive model. They do not establish "
-        "the customer's intention to leave or prove that any feature caused the estimated risk.",
+        "Model contributions explain the prediction; relationship records add context. "
+        "Context records shown here are not automatically model features and do not change "
+        "the probability returned by the model.",
         "",
-        "## Suggested review",
-        "",
-        "Use the signals as a starting point for a human review. Validate the customer's context "
-        "before choosing a retention, support, adoption, or relationship-strengthening action.",
+        "These signals do not establish the customer's intention to leave or prove causality. "
+        "Validate the customer's situation before choosing an action.",
         "",
         "_This is a decision-support estimate, not an automated decision._",
     ])
