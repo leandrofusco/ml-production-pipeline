@@ -1,4 +1,4 @@
-"""Minimal HTTP inference API for the trained model."""
+"""Minimal HTTP inference and customer-report API."""
 from __future__ import annotations
 
 import os
@@ -9,10 +9,12 @@ import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
 
+from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
+from churn_ml.report import build_customer_report
 
 MODEL_PATH = Path(os.getenv("CHURN_MODEL_PATH", "artifacts/churn_model.joblib"))
-app = FastAPI(title="Churn Prediction API", version="0.1.0")
+app = FastAPI(title="Customer Health & Churn Intelligence API", version="0.2.0")
 
 
 class PredictionRequest(BaseModel):
@@ -25,6 +27,19 @@ class PredictionRequest(BaseModel):
     auto_pay: int = Field(ge=0, le=1)
 
 
+def _load_model():
+    if not MODEL_PATH.exists():
+        raise HTTPException(status_code=503, detail="Model artifact not found. Train the model first.")
+    return joblib.load(MODEL_PATH)
+
+
+def _predict_features(request: PredictionRequest):
+    features = prepare_features(pd.DataFrame([request.model_dump()]))
+    model = _load_model()
+    probability = float(model.predict_proba(features)[0, 1])
+    return model, features, probability
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": MODEL_PATH.exists()}
@@ -32,10 +47,20 @@ def health():
 
 @app.post("/predict")
 def predict(request: PredictionRequest):
-    if not MODEL_PATH.exists():
-        raise HTTPException(status_code=503, detail="Model artifact not found. Train the model first.")
-    model = joblib.load(MODEL_PATH)
-    payload = pd.DataFrame([request.model_dump()])
-    features = prepare_features(payload)
-    probability = float(model.predict_proba(features)[0, 1])
-    return {"churn_probability": probability, "risk_band": "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low"}
+    _, _, probability = _predict_features(request)
+    band = "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low"
+    return {"churn_probability": probability, "risk_band": band}
+
+
+@app.post("/report")
+def customer_report(request: PredictionRequest, customer_id: str = "Not provided"):
+    model, features, probability = _predict_features(request)
+    explanations = explain_customer(model, features, top_n=5)
+    report = build_customer_report(probability, explanations, customer_id=customer_id)
+    return {
+        "customer_id": customer_id,
+        "churn_probability": probability,
+        "risk_band": "high" if probability >= 0.7 else "medium" if probability >= 0.4 else "low",
+        "feature_contributions": explanations,
+        "report_markdown": report,
+    }
