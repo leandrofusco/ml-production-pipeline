@@ -56,7 +56,7 @@ def test_report_keeps_qualitative_context_separate_from_prediction(monkeypatch):
         api,
         "explain_customer",
         lambda model, features, top_n: [
-            {"feature": "product_usage", "contribution": 0.2, "value": 0.28}
+            {"feature": "product_usage", "contribution": 0.2, "value": 0.28, "direction": "increased"}
         ],
     )
 
