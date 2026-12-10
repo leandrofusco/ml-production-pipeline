@@ -20,7 +20,7 @@ jobs:
           pip install -r requirements.txt
       - name: Smoke test model training
         run: |
-          MLFLOW_TRACKING_URI=file:/tmp/churn-mlflow PYTHONPATH=src python -m churn_ml.train --rows 1200 --output-dir /tmp/churn-artifacts
+          MLFLOW_TRACKING_URI=sqlite:////tmp/churn-mlflow.db PYTHONPATH=src python -m churn_ml.train --rows 1200 --output-dir /tmp/churn-artifacts
           test -s /tmp/churn-artifacts/churn_model.joblib
           test -s /tmp/churn-artifacts/metrics.json
       - name: Run tests
