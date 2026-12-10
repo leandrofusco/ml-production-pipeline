@@ -25,6 +25,21 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - MLflow tracking for parameters, metrics, and artifacts.
 - FastAPI inference, request validation, unit tests, Docker, and GitHub Actions CI.
 
+## Per-customer intelligence report (target capability)
+
+A probability alone is not a sufficient business deliverable. The intended output includes an automatically generated report for each customer, highlighting the most relevant and informative features behind that customer's estimate and translating them into a concise behavioral context.
+
+A useful report should answer:
+
+- **What is the estimated risk?** Show the probability and an appropriately calibrated/validated risk band.
+- **Why did the model estimate this?** Surface the strongest customer-level feature contributions, their direction, the observed values, and an understandable description.
+- **What does it mean in context?** Explain the combination of signals without presenting predictive associations as causal explanations or claiming to know customer intent.
+- **What should the business consider?** Suggest review questions or possible next steps for customer success, with human judgment retained.
+
+For healthy customers, the report should also make positive signals visible and support ongoing adoption and relationship-strengthening actions—not only flag customers who may churn.
+
+The current repository does not yet generate these reports. This section describes the intended product capability; feature-attribution methods, report generation, and action guidance remain on the roadmap.
+
 ## Current prototype vs. target capability
 
 The current baseline learns population-level behavioral associations and returns a churn probability for a customer snapshot. It does **not yet** implement nearest-neighbor customer similarity, repeated customer-level trajectories, health-state transitions, or a retention recommendation engine. Those are explicit next steps, not claims about existing functionality.
@@ -86,7 +101,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Validation-only threshold selection and future-window evaluation.
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
-- [ ] SHAP explanations and segment-level error analysis.
+- [ ] Per-customer report with feature contributions, observed values, and business-readable context (e.g. SHAP-based explanations).
 - [ ] Longitudinal customer snapshots and risk trajectory (increasing / stable / decreasing).
 - [ ] Similar-customer cohort analysis to contextualize behavioral patterns.
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
