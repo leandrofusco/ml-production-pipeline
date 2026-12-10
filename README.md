@@ -38,11 +38,11 @@ A useful report should answer:
 
 For healthy customers, the report should also make positive signals visible and support ongoing adoption and relationship-strengthening actions—not only flag customers who may churn.
 
-The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory and nearest-peer comparison utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and an intervention policy.
+The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory and nearest-peer comparison utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and integration with the organization's intervention-outcome measurement process. The reference implementation keeps qualitative records separate from model features unless a separately documented feature-engineering decision promotes selected structured signals into training.
 
 ## Current prototype vs. target capability
 
-The current baseline learns population-level behavioral associations and returns a churn probability for a customer snapshot. It does **not yet** implement nearest-neighbor customer similarity, repeated customer-level trajectories, health-state transitions, or a retention recommendation engine. Those are explicit next steps, not claims about existing functionality.
+The baseline includes population-level behavioral prediction, customer-level explanations, reusable trajectory and peer-comparison utilities, and a structured qualitative-context section for reports. It does not claim to reproduce any proprietary workflow, transcript classifier, or retention measurement process.
 
 ## Architecture
 
@@ -104,7 +104,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Per-customer report with LightGBM TreeSHAP contributions, observed values, and business-readable context.
 - [x] Longitudinal risk trajectory utility (increasing / stable / decreasing); persistence and orchestration remain future work.
 - [x] Nearest behavioral peers using scaled numeric and categorical features; cohort validation and business interpretation remain future work.
-- [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
+- [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.\n- [ ] Optional feature engineering from validated structured meeting signals, with point-in-time availability and leakage controls.
 - [ ] Data drift and delayed performance monitoring.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
