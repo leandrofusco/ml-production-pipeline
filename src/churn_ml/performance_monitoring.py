@@ -57,11 +57,11 @@ def evaluate_delayed_performance(
     Rows without an observed label are excluded and counted. The prediction date,
     rather than label-arrival date, determines the reporting cohort.
     """
+    if predictions.empty:
+        raise ValueError("predictions must not be empty")
     missing = REQUIRED_COLUMNS - set(predictions.columns)
     if missing:
         raise ValueError(f"Missing required columns: {sorted(missing)}")
-    if predictions.empty:
-        raise ValueError("predictions must not be empty")
     if not 0 <= threshold <= 1:
         raise ValueError("threshold must be between 0 and 1")
 
