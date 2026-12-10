@@ -1,29 +1,26 @@
 import pandas as pd
 import pytest
-
 from churn_ml.data import make_synthetic_churn_data
-from churn_ml.features import FEATURE_COLUMNS, prepare_features, temporal_split
-
+from churn_ml.features import FEATURE_COLUMNS,prepare_features,temporal_split,temporal_train_validation_test_split
+from churn_ml.train import select_f1_threshold
 
 def test_synthetic_data_is_reproducible():
-    pd.testing.assert_frame_equal(make_synthetic_churn_data(200, 7), make_synthetic_churn_data(200, 7))
-
-
+    pd.testing.assert_frame_equal(make_synthetic_churn_data(200,7),make_synthetic_churn_data(200,7))
 def test_feature_preparation_excludes_target_and_date():
-    data = make_synthetic_churn_data(200)
-    features = prepare_features(data)
-    assert list(features.columns) == FEATURE_COLUMNS
-    assert "churned" not in features.columns
-    assert "snapshot_date" not in features.columns
-
-
+    features=prepare_features(make_synthetic_churn_data(200))
+    assert list(features.columns)==FEATURE_COLUMNS
+    assert "churned" not in features.columns and "snapshot_date" not in features.columns
 def test_temporal_split_keeps_future_data_out_of_training():
-    data = make_synthetic_churn_data(200)
-    train, test = temporal_split(data)
-    assert train.snapshot_date.max() <= test.snapshot_date.min()
-    assert len(train) + len(test) == len(data)
-
-
+    train,test=temporal_split(make_synthetic_churn_data(200))
+    assert train.snapshot_date.max()<=test.snapshot_date.min()
+    assert len(train)+len(test)==200
+def test_three_way_split_is_chronological_and_complete():
+    train,validation,test=temporal_train_validation_test_split(make_synthetic_churn_data(500))
+    assert train.snapshot_date.max()<=validation.snapshot_date.min()
+    assert validation.snapshot_date.max()<=test.snapshot_date.min()
+    assert len(train)+len(validation)+len(test)==500
+def test_threshold_selector_returns_candidate_threshold():
+    threshold=select_f1_threshold([0,0,1,1],[0.1,0.4,0.6,0.9])
+    assert 0.05<=threshold<=0.95 and round(threshold*100)%5==0
 def test_missing_features_raise_error():
-    with pytest.raises(ValueError):
-        prepare_features(pd.DataFrame({"tenure_months": [1]}))
+    with pytest.raises(ValueError): prepare_features(pd.DataFrame({"tenure_months":[1]}))
