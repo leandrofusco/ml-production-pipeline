@@ -23,6 +23,13 @@ jobs:
           MLFLOW_TRACKING_URI=sqlite:////tmp/churn-mlflow.db PYTHONPATH=src python -m churn_ml.train --rows 1200 --output-dir /tmp/churn-artifacts
           test -s /tmp/churn-artifacts/churn_model.joblib
           test -s /tmp/churn-artifacts/metrics.json
+      - name: Run synthetic monitoring demo
+        env:
+          PYTHONPATH: src
+        run: |
+          python scripts/run_monitoring_demo.py --model-path /tmp/churn-artifacts/churn_model.joblib --db-path /tmp/churn-monitoring.db --rows 1200
+          test -s /tmp/churn-monitoring.db
+          python -c "import sqlite3; c=sqlite3.connect('/tmp/churn-monitoring.db'); assert c.execute('SELECT COUNT(*) FROM monitoring_runs').fetchone()[0] == 2"
       - name: Run tests
         env:
           PYTHONPATH: src
