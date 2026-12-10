@@ -1,6 +1,20 @@
-# Enterprise Churn Prediction Platform
+# Customer Health & Churn Intelligence
 
-A privacy-safe, reproducible customer churn prediction reference implementation using **synthetic data only**. This is an independent portfolio project; it contains no company code, customer data, credentials, or proprietary business rules.
+A privacy-safe reference implementation for estimating customer churn risk from behavioral patterns and translating model signals into proactive customer-success actions. Uses **synthetic data only**; it contains no company code, customer data, credentials, or proprietary business rules.
+
+## Product concept
+
+The model learns relationships between customer behavior and historical churn outcomes. For a given customer snapshot, it estimates how strongly that customer's observed behavior resembles patterns associated with churn in the historical population.
+
+This is **not a direct measurement of customer intent**. The output is a probabilistic risk estimate based on available behavioral evidence. It should support, not replace, customer-success judgment and direct customer conversations.
+
+The intended operating loop has three parts:
+
+1. **Behavioral patterns:** learn from historical customers who churned and customers who stayed, considering signals such as product usage, payment behavior, support interactions, tenure, and contract characteristics.
+2. **Customer health trajectory:** compare repeated snapshots for the same customer to understand whether their estimated risk is increasing, stable, or decreasing. A single prediction is a point-in-time estimate; trend analysis requires longitudinal customer snapshots.
+3. **Proactive customer success:** prioritize appropriate retention interventions for customers whose risk is rising, while also identifying healthy customers who may benefit from relationship-strengthening, adoption, education, or preventive care.
+
+The long-term vision is broader than a binary churn classifier: it is a **Customer Health & Churn Intelligence** workflow that helps teams decide whom to contact, why, and with what kind of action.
 
 ## Current capabilities
 
@@ -11,21 +25,22 @@ A privacy-safe, reproducible customer churn prediction reference implementation 
 - MLflow tracking for parameters, metrics, and artifacts.
 - FastAPI inference, request validation, unit tests, Docker, and GitHub Actions CI.
 
+## Current prototype vs. target capability
+
+The current baseline learns population-level behavioral associations and returns a churn probability for a customer snapshot. It does **not yet** implement nearest-neighbor customer similarity, repeated customer-level trajectories, health-state transitions, or a retention recommendation engine. Those are explicit next steps, not claims about existing functionality.
+
 ## Architecture
 
 ```text
-Synthetic data -> Feature selection -> Chronological 60/20/20 split
-                                      |          |           |
-                                    Train    Validation     Test
-                                      |          |           ^
-                                   LightGBM  Threshold       |
-                                      +----------+-----------+
-                                                 |
-                                      Future-window evaluation
-                                          |             |
-                                        MLflow      Model artifact
-                                                       |
-                                                   FastAPI
+Historical behavioral patterns -> Feature preparation -> Temporal train/validation/test
+                                                        |
+                                                     LightGBM
+                                                        |
+                                            Customer churn-risk estimate
+                                                        |
+                                      (planned) longitudinal risk trajectory
+                                                        |
+                                      (planned) customer-success action policy
 ```
 
 ## Quickstart
@@ -49,6 +64,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 - This F1-based threshold is an explicit baseline, not necessarily the right business objective. A real retention policy should consider intervention capacity, calibration, expected value, and false-positive / false-negative costs.
 - Brier score is a probability-quality metric, but does not replace a full calibration study.
 - Feature availability must be defined at prediction time to avoid temporal leakage.
+- Churn risk is a model estimate, not proof that a customer intends to leave. Human review and customer context remain essential.
 
 ## API example
 
@@ -71,9 +87,12 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
 - [ ] SHAP explanations and segment-level error analysis.
+- [ ] Longitudinal customer snapshots and risk trajectory (increasing / stable / decreasing).
+- [ ] Similar-customer cohort analysis to contextualize behavioral patterns.
+- [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
 - [ ] Data drift and delayed performance monitoring.
-- [ ] Calibration study, business-value threshold policy, Airflow, and dashboard.
+- [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
 ## Responsible use
 
-Educational reference implementation, not a production-ready customer decision system. Operational use requires authentication, authorization, observability, privacy/security review, governance, monitoring, and human oversight for consequential customer actions.
+Educational reference implementation, not a production-ready customer decision system. Operational use requires authentication, authorization, observability, privacy/security review, governance, monitoring, and human oversight for consequential customer actions. Avoid treating a risk score as a statement of customer intent or using it as the sole basis for customer treatment.
