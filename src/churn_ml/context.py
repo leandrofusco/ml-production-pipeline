@@ -22,7 +22,7 @@ def summarize_customer_context(events: list[dict[str, Any]]) -> dict[str, Any]:
             raise ValueError(f"Unsupported resolution_status: {status}")
         normalized.append({
             **event,
-            "follow_up_required": bool(event.get("follow_up_required", status in {"unresolved", "partially_resolved", "new_finding"})),
+            "follow_up_required": (\n                status in {"unresolved", "partially_resolved", "new_finding"}\n                if event.get("follow_up_required") is None else bool(event["follow_up_required"])\n            ),
         })
     if not normalized:
         return {
