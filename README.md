@@ -83,7 +83,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## API example
 
-POST `/predict` returns a churn probability and illustrative risk band. POST `/report` returns the same estimate plus the top five signed feature contributions and a business-readable Markdown report. Both endpoints accept the same customer feature payload.\n\nExample request body:
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` returns the same estimate plus the top five signed feature contributions and a business-readable Markdown report. Both endpoints accept the same customer feature payload. POST `/trajectory` accepts a customer ID and a list of dated churn-probability snapshots, then summarizes whether the estimated risk is increasing, stable, or decreasing.\n\nExample request body:
 
 ```json
 {
