@@ -23,7 +23,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - LightGBM binary classifier and validation-only operating-threshold selection.
 - Future test evaluation: ROC-AUC, PR-AUC, Brier score, precision, recall, and F1.
 - MLflow tracking for parameters, metrics, and artifacts.
-- FastAPI inference, request validation, unit tests, Docker, and GitHub Actions CI.
+- FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.\n- Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.\n- Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report (target capability)
 
@@ -83,7 +83,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## API example
 
-POST `/predict`:
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` returns the same estimate plus the top five signed feature contributions and a business-readable Markdown report. Both endpoints accept the same customer feature payload.\n\nExample request body:
 
 ```json
 {
@@ -101,7 +101,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Validation-only threshold selection and future-window evaluation.
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
-- [ ] Per-customer report with feature contributions, observed values, and business-readable context (e.g. SHAP-based explanations).
+- [x] Per-customer report with LightGBM TreeSHAP contributions, observed values, and business-readable context.
 - [ ] Longitudinal customer snapshots and risk trajectory (increasing / stable / decreasing).
 - [ ] Similar-customer cohort analysis to contextualize behavioral patterns.
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
