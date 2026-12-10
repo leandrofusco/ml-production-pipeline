@@ -12,6 +12,7 @@ from pydantic import BaseModel, Field
 from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
 from churn_ml.report import build_customer_report
+from churn_ml.trajectory import summarize_risk_trajectory
 
 MODEL_PATH = Path(os.getenv("CHURN_MODEL_PATH", "artifacts/churn_model.joblib"))
 app = FastAPI(title="Customer Health & Churn Intelligence API", version="0.2.0")
@@ -40,6 +41,16 @@ def _predict_features(request: PredictionRequest):
     return model, features, probability
 
 
+class RiskSnapshot(BaseModel):
+    snapshot_date: str
+    churn_probability: float = Field(ge=0, le=1)
+
+
+class TrajectoryRequest(BaseModel):
+    customer_id: str
+    snapshots: list[RiskSnapshot] = Field(min_length=1)
+
+
 @app.get("/health")
 def health():
     return {"status": "ok", "model_loaded": MODEL_PATH.exists()}
@@ -64,3 +75,15 @@ def customer_report(request: PredictionRequest, customer_id: str = "Not provided
         "feature_contributions": explanations,
         "report_markdown": report,
     }
+
+
+@app.post("/trajectory")
+def customer_trajectory(request: TrajectoryRequest):
+    history = pd.DataFrame([
+        {"customer_id": request.customer_id, **snapshot.model_dump()}
+        for snapshot in request.snapshots
+    ])
+    try:
+        return summarize_risk_trajectory(history)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
