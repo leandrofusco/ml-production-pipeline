@@ -95,7 +95,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## API example
 
-POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/runs` stores a computed `feature_drift` or `delayed_performance` result in the local SQLite history; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/feature-drift` accepts non-empty `reference_rows` and `current_rows`, calculates PSI/missingness, and persists the result automatically. POST `/monitoring/performance` accepts `prediction_rows` with prediction dates, probabilities, and observed binary outcomes, calculates delayed-label metrics, and persists the result automatically. POST `/monitoring/runs` remains available to store an already-computed result; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
 
 Example request body:
 
@@ -124,7 +124,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
 - [x] Local SQLite persistence and API endpoints for monitoring history.
 - [x] Initial Streamlit dashboard for monitoring history, performance trends, and latest drift details.
-- [ ] Operational alerting and production-grade shared persistence.
+- [ ] Automated scheduling/data ingestion, operational alerting, and production-grade shared persistence.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
 ## Responsible use
