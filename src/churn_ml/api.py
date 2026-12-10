@@ -6,6 +6,8 @@ import joblib
 import pandas as pd
 from fastapi import FastAPI, HTTPException
 from pydantic import BaseModel, Field
+from typing import Literal
+from churn_ml.monitoring_store import load_monitoring_runs, save_monitoring_run
 from churn_ml.explain import explain_customer
 from churn_ml.features import prepare_features
 from churn_ml.report import build_customer_report
@@ -48,6 +50,10 @@ class ReportRequest(PredictionRequest):
     customer_id: str = "Not provided"
     context_events: list[CustomerContextEvent] = Field(default_factory=list)
 
+class MonitoringRunRequest(BaseModel):
+    monitor_type: Literal["feature_drift", "delayed_performance"]
+    result: dict
+
 class RiskSnapshot(BaseModel):
     snapshot_date: str
     churn_probability: float = Field(ge=0, le=1)
@@ -55,6 +61,21 @@ class RiskSnapshot(BaseModel):
 class TrajectoryRequest(BaseModel):
     customer_id: str
     snapshots: list[RiskSnapshot] = Field(min_length=1)
+
+@app.post("/monitoring/runs")
+def record_monitoring_run(request: MonitoringRunRequest):
+    try:
+        run_id = save_monitoring_run(request.monitor_type, request.result)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return {"id": run_id, "status": "recorded"}
+
+@app.get("/monitoring/runs")
+def monitoring_history(monitor_type: Literal["feature_drift", "delayed_performance"] | None = None, limit: int = 100):
+    try:
+        return {"runs": load_monitoring_runs(monitor_type=monitor_type, limit=limit)}
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 @app.get("/health")
 def health():
