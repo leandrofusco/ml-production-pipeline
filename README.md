@@ -28,6 +28,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.
 - Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.
 - Input feature-distribution drift monitoring using PSI, with configurable warning/critical thresholds and missingness tracking.
+- Delayed-label performance monitoring by prediction cohort: ROC-AUC, PR-AUC, Brier score, precision, recall, F1, churn prevalence, and prediction rate.
 - Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report
@@ -85,6 +86,8 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 - Brier score is a probability-quality metric, but does not replace a full calibration study.
 - PSI thresholds (0.10 warning / 0.25 critical by default) are operational heuristics and should be calibrated to the feature, population, and business context.
 - Input drift is not equivalent to model-performance degradation; performance monitoring requires delayed labels and metrics over time.
+- Delayed performance metrics exclude predictions without observed outcomes and group labeled cases by prediction month. Recent cohorts can be incomplete until the churn observation window matures.
+- ROC-AUC and PR-AUC are reported as unavailable when a period contains only one outcome class; do not interpret missing AUC as zero.
 - Feature availability must be defined at prediction time to avoid temporal leakage.
 - Churn risk is a model estimate, not proof that a customer intends to leave. Human review and customer context remain essential.
 
@@ -116,7 +119,8 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
 - [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.
 - [x] Initial input data-drift monitoring using PSI and missingness rates.
-- [ ] Delayed performance monitoring using matured ground-truth outcomes.
+- [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
+- [ ] Operational alerting, persistence, and dashboarding for monitoring results.
 - [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
 
 ## Responsible use
