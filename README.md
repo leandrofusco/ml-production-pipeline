@@ -22,7 +22,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 
 ## Current capabilities
 
-- Reproducible synthetic subscription data and explicit feature selection.
+- Reproducible synthetic subscription records and explicit feature selection. Generated rows are independent observations, not a customer-level longitudinal panel.
 - Chronological train / validation / test windows (60 / 20 / 20 by default).
 - LightGBM binary classifier and validation-only operating-threshold selection.
 - Future test evaluation: ROC-AUC, PR-AUC, Brier score, precision, recall, and F1.
@@ -50,7 +50,7 @@ A useful report should answer:
 
 For healthy customers, the report should also make positive signals visible and support ongoing adoption and relationship-strengthening actions—not only flag customers who may churn.
 
-The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory, nearest-peer comparison, and structured qualitative-context utilities are also implemented as reusable modules. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and integration with the organization's intervention-outcome measurement process. The reference implementation keeps qualitative records separate from model features unless a separately documented feature-engineering decision promotes selected structured signals into training.
+The current prototype generates per-customer reports and feature contributions. Longitudinal trajectory, nearest-peer comparison, and structured qualitative-context utilities are also implemented as reusable modules. The synthetic training dataset does not contain persistent customer IDs or repeated customer histories; trajectory behavior is tested separately with supplied dated snapshots. A complete operational workflow still needs persistent customer history, cohort governance, validated thresholds, and integration with the organization's intervention-outcome measurement process. The reference implementation keeps qualitative records separate from model features unless a separately documented feature-engineering decision promotes selected structured signals into training.
 
 ## Current prototype vs. target capability
 
@@ -88,7 +88,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 ## Evaluation methodology
 
-- The earliest 60% is training, the next 20% validation, and the latest 20% is held out for final testing.
+- Distinct snapshot dates are ordered chronologically: the earliest 60% is training, the next 20% validation, and the latest 20% is held out for final testing. All records sharing a date remain in the same partition.
 - The classification threshold is selected using validation F1 only; test metrics are calculated on the later holdout.
 - This F1-based threshold is an explicit baseline, not necessarily the right business objective. A real retention policy should consider intervention capacity, calibration, expected value, and false-positive / false-negative costs.
 - Brier score is a probability-quality metric, but does not replace a full calibration study.
@@ -117,7 +117,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 
 ## Roadmap
 
-- [x] Synthetic data, leakage-aware features, and temporal splits.
+- [x] Synthetic subscription records, leakage-aware features, and date-disjoint temporal splits (not a longitudinal customer panel).
 - [x] Validation-only threshold selection and future-window evaluation.
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
