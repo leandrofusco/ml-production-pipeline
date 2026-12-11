@@ -4,6 +4,7 @@ import pytest
 from churn_ml.data import make_synthetic_churn_data, make_synthetic_longitudinal_churn_data
 from churn_ml.features import (
     FEATURE_COLUMNS,
+    customer_group_train_validation_test_split,
     prepare_features,
     temporal_split,
     temporal_train_validation_test_split,
@@ -110,3 +111,35 @@ def test_longitudinal_generator_is_reproducible():
 def test_longitudinal_generator_rejects_invalid_customer_count():
     with pytest.raises(ValueError, match="n_customers"):
         make_synthetic_longitudinal_churn_data(n_customers=10)
+
+
+def test_customer_group_split_has_no_customer_overlap():
+    data = make_synthetic_longitudinal_churn_data(
+        n_customers=120, n_months=12, random_state=19
+    )
+    train, validation, test = customer_group_train_validation_test_split(
+        data, random_state=13
+    )
+    train_ids = set(train.customer_id)
+    validation_ids = set(validation.customer_id)
+    test_ids = set(test.customer_id)
+    assert train_ids.isdisjoint(validation_ids)
+    assert train_ids.isdisjoint(test_ids)
+    assert validation_ids.isdisjoint(test_ids)
+    assert len(train) + len(validation) + len(test) == len(data)
+
+
+def test_customer_group_split_is_reproducible():
+    data = make_synthetic_longitudinal_churn_data(
+        n_customers=80, n_months=12, random_state=23
+    )
+    first = customer_group_train_validation_test_split(data, random_state=5)
+    second = customer_group_train_validation_test_split(data, random_state=5)
+    for left, right in zip(first, second):
+        pd.testing.assert_frame_equal(left, right)
+
+
+def test_customer_group_split_requires_customer_id():
+    data = make_synthetic_churn_data(100).drop(columns=["customer_id"], errors="ignore")
+    with pytest.raises(ValueError, match="customer grouping column"):
+        customer_group_train_validation_test_split(data)
