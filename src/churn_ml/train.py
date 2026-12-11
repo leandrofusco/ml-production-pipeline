@@ -24,6 +24,7 @@ from churn_ml.features import (
     FEATURE_COLUMNS,
     TARGET,
     prepare_features,
+    customer_group_train_validation_test_split,
     temporal_train_validation_test_split,
 )
 
@@ -42,22 +43,13 @@ def select_f1_threshold(y_true, probabilities: np.ndarray) -> float:
     return float(max(scores, key=lambda item: (item[0], item[1]))[1])
 
 
-def train(
-    output_dir: Path,
-    n_customers: int = 1000,
-    random_state: int = 42,
-) -> dict[str, Any]:
-    """Fit on the oldest window, tune on validation, and evaluate the future test."""
-    data = make_synthetic_longitudinal_churn_data(
-        n_customers=n_customers,
-        n_months=24,
-        horizon_days=90,
-        random_state=random_state,
-    )
-    train_data, validation_data, test_data = (
-        temporal_train_validation_test_split(data)
-    )
-
+def _fit_and_evaluate(
+    train_data,
+    validation_data,
+    test_data,
+    random_state: int,
+) -> tuple[LGBMClassifier, dict[str, float]]:
+    """Fit one split strategy and evaluate only on its held-out test set."""
     x_train, x_validation, x_test = map(
         prepare_features,
         (train_data, validation_data, test_data),
@@ -65,7 +57,6 @@ def train(
     y_train, y_validation, y_test = (
         part[TARGET] for part in (train_data, validation_data, test_data)
     )
-
     model = LGBMClassifier(
         n_estimators=350,
         learning_rate=0.04,
@@ -75,18 +66,11 @@ def train(
         random_state=random_state,
         verbosity=-1,
     )
-    model.fit(
-        x_train,
-        y_train,
-        categorical_feature=["contract_type"],
-    )
-
+    model.fit(x_train, y_train, categorical_feature=["contract_type"])
     validation_probabilities = model.predict_proba(x_validation)[:, 1]
     threshold = select_f1_threshold(y_validation, validation_probabilities)
-
     test_probabilities = model.predict_proba(x_test)[:, 1]
     test_predictions = (test_probabilities >= threshold).astype(int)
-
     metrics = {
         "roc_auc": float(roc_auc_score(y_test, test_probabilities)),
         "pr_auc": float(average_precision_score(y_test, test_probabilities)),
@@ -97,13 +81,45 @@ def train(
         "recall": float(recall_score(y_test, test_predictions, zero_division=0)),
         "f1": float(f1_score(y_test, test_predictions, zero_division=0)),
         "selected_threshold": threshold,
-        "customers": int(data.customer_id.nunique()),
         "train_customers": int(train_data.customer_id.nunique()),
         "validation_customers": int(validation_data.customer_id.nunique()),
         "test_customers": int(test_data.customer_id.nunique()),
         "train_rows": int(len(train_data)),
         "validation_rows": int(len(validation_data)),
         "test_rows": int(len(test_data)),
+    }
+    return model, metrics
+
+
+def train(
+    output_dir: Path,
+    n_customers: int = 1000,
+    random_state: int = 42,
+) -> dict[str, Any]:
+    """Compare future-period and unseen-customer holdout evaluations."""
+    data = make_synthetic_longitudinal_churn_data(
+        n_customers=n_customers,
+        n_months=24,
+        horizon_days=90,
+        random_state=random_state,
+    )
+    temporal_parts = temporal_train_validation_test_split(data)
+    temporal_model, temporal_metrics = _fit_and_evaluate(
+        *temporal_parts, random_state=random_state
+    )
+    group_parts = customer_group_train_validation_test_split(
+        data, random_state=random_state
+    )
+    _, unseen_customer_metrics = _fit_and_evaluate(
+        *group_parts, random_state=random_state
+    )
+
+    train_data, validation_data, test_data = temporal_parts
+    metrics: dict[str, Any] = {
+        **temporal_metrics,
+        "evaluation_strategy": "temporal",
+        "unseen_customer_evaluation": unseen_customer_metrics,
+        "customers": int(data.customer_id.nunique()),
         "train_end": str(train_data.snapshot_date.max().date()),
         "validation_start": str(validation_data.snapshot_date.min().date()),
         "validation_end": str(validation_data.snapshot_date.max().date()),
@@ -112,21 +128,18 @@ def train(
         "feature_columns": FEATURE_COLUMNS,
         "threshold_selection": (
             "max validation F1 over thresholds 0.05 to 0.95 "
-            "in 0.05 increments"
+            "in 0.05 increments, independently for each split strategy"
         ),
     }
 
     output_dir.mkdir(parents=True, exist_ok=True)
     model_path = output_dir / "churn_model.joblib"
     metrics_path = output_dir / "metrics.json"
-    joblib.dump(model, model_path)
-    metrics_path.write_text(
-        json.dumps(metrics, indent=2),
-        encoding="utf-8",
-    )
+    joblib.dump(temporal_model, model_path)
+    metrics_path.write_text(json.dumps(metrics, indent=2), encoding="utf-8")
 
     mlflow.set_experiment("enterprise-churn-prediction")
-    with mlflow.start_run(run_name="lightgbm-temporal-baseline"):
+    with mlflow.start_run(run_name="lightgbm-dual-evaluation"):
         mlflow.log_params(
             {
                 "model": "LightGBM",
@@ -137,17 +150,22 @@ def train(
                 "n_customers": n_customers,
                 "n_months": 24,
                 "label_horizon_days": 90,
-                "train_fraction": 0.6,
-                "validation_fraction": 0.2,
+                "temporal_train_fraction": 0.6,
+                "temporal_validation_fraction": 0.2,
+                "group_split_random_state": random_state,
             }
         )
-        mlflow.log_metrics(
-            {
-                key: value
-                for key, value in metrics.items()
-                if isinstance(value, (int, float))
-            }
-        )
+        logged_metrics = {
+            f"temporal_{key}": value
+            for key, value in temporal_metrics.items()
+            if isinstance(value, (int, float))
+        }
+        logged_metrics.update({
+            f"unseen_customer_{key}": value
+            for key, value in unseen_customer_metrics.items()
+            if isinstance(value, (int, float))
+        })
+        mlflow.log_metrics(logged_metrics)
         mlflow.log_artifact(str(model_path))
         mlflow.log_artifact(str(metrics_path))
 
