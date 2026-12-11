@@ -9,7 +9,7 @@ from churn_ml.features import (
     temporal_split,
     temporal_train_validation_test_split,
 )
-from churn_ml.train import select_f1_threshold
+from churn_ml.train import calibration_summary, select_f1_threshold
 
 
 def test_synthetic_data_is_reproducible():
@@ -143,3 +143,26 @@ def test_customer_group_split_requires_customer_id():
     data = make_synthetic_churn_data(100).drop(columns=["customer_id"], errors="ignore")
     with pytest.raises(ValueError, match="customer grouping column"):
         customer_group_train_validation_test_split(data)
+
+
+
+def test_calibration_summary_reports_bins_and_expected_calibration_error():
+    result = calibration_summary(
+        [0, 0, 1, 1],
+        [0.1, 0.2, 0.8, 0.9],
+        n_bins=5,
+    )
+    assert result["expected_calibration_error"] == pytest.approx(0.15)
+    assert sum(item["count"] for item in result["bins"]) == 4
+    assert result["bins"][0]["observed_event_rate"] == 0
+    assert result["bins"][-1]["observed_event_rate"] == 1
+
+
+def test_calibration_summary_rejects_invalid_probabilities():
+    with pytest.raises(ValueError, match="between 0 and 1"):
+        calibration_summary([0, 1], [0.2, 1.2])
+
+
+def test_calibration_summary_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="equal non-zero length"):
+        calibration_summary([0, 1], [0.2])
