@@ -19,11 +19,14 @@ def feature_payload():
     }
 
 
-def test_health_endpoint_reports_service_status():
+def test_health_endpoint_reports_artifact_availability(monkeypatch, tmp_path):
+    model_path = tmp_path / "missing-model.joblib"
+    monkeypatch.setattr(api, "MODEL_PATH", model_path)
+
     response = client.get("/health")
+
     assert response.status_code == 200
-    assert response.json()["status"] == "ok"
-    assert "model_loaded" in response.json()
+    assert response.json() == {"status": "ok", "model_available": False}
 
 
 def test_predict_endpoint_returns_probability_and_risk_band(monkeypatch):
@@ -56,7 +59,12 @@ def test_report_keeps_qualitative_context_separate_from_prediction(monkeypatch):
         api,
         "explain_customer",
         lambda model, features, top_n: [
-            {"feature": "product_usage", "contribution": 0.2, "value": 0.28, "direction": "increased"}
+            {
+                "feature": "product_usage",
+                "contribution": 0.2,
+                "value": 0.28,
+                "direction": "increased",
+            }
         ],
     )
 
@@ -114,3 +122,12 @@ def test_trajectory_rejects_probability_outside_valid_range():
     )
 
     assert response.status_code == 422
+
+
+def test_predict_returns_service_unavailable_when_model_is_missing(monkeypatch, tmp_path):
+    monkeypatch.setattr(api, "MODEL_PATH", tmp_path / "missing-model.joblib")
+
+    response = client.post("/predict", json=feature_payload())
+
+    assert response.status_code == 503
+    assert "Train the model first" in response.json()["detail"]
