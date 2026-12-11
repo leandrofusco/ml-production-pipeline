@@ -28,7 +28,7 @@ flowchart TD
 
 ## Model development
 
-- Synthetic records are ordered by distinct snapshot date and split into chronological 60% training, 20% validation, and 20% test windows by default. Records sharing a date stay together. The generated dataset contains independent observations, not persistent customer IDs or repeated customer histories.
+- The synthetic generator creates repeated monthly snapshots for stable customer IDs. The target marks whether a simulated churn event occurs within 90 days after the snapshot. Snapshots after a churn event and snapshots without a fully matured outcome window are excluded. Records are ordered by distinct snapshot date and split into chronological 60% training, 20% validation, and 20% test windows; records sharing a date stay together. Customers may appear in more than one temporal partition, which evaluates future predictions for an evolving observed customer population rather than generalization to entirely unseen customers.
 - The LightGBM classifier is fitted only on the training window.
 - The F1 threshold is selected on validation probabilities; the future test window is reserved for final reporting.
 - The reported ROC-AUC and PR-AUC evaluate ranking; Brier score evaluates probabilistic error; precision, recall, and F1 depend on the selected operating threshold.
