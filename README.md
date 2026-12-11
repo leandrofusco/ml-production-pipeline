@@ -25,7 +25,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - Reproducible synthetic subscription records and explicit feature selection. The training generator now creates repeated monthly snapshots with stable synthetic customer IDs. The target `churned` is a forward-looking label: a simulated churn event within 90 days after each snapshot. Snapshots after churn and snapshots without a fully matured 90-day outcome window are excluded.
 - Chronological train / validation / test windows (60 / 20 / 20 by default).
 - LightGBM binary classifier and validation-only operating-threshold selection.
-- Future test evaluation: ROC-AUC, PR-AUC, Brier score, precision, recall, and F1.
+- Future-period evaluation and a separate unseen-customer evaluation, each with an independently fitted model and validation-selected threshold. Both report ROC-AUC, PR-AUC, Brier score, precision, recall, and F1; the serialized API model remains the temporal model.
 - MLflow tracking for parameters, metrics, and artifacts.
 - FastAPI inference and a per-customer report endpoint with signed LightGBM TreeSHAP contributions.
 - Deterministic Markdown report with probability, key signals, observed values, and business-review guidance.
