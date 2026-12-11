@@ -62,3 +62,8 @@ This prevents qualitative context from being misrepresented as a model feature o
 SQLite is used to make local demonstrations reproducible. The API endpoints and Streamlit dashboard share the local monitoring history file. This setup is not suitable for multi-instance deployment, concurrent high-volume writes, or untrusted public access without additional controls.
 
 Before production use, add authentication and authorization, managed transactional storage, data-retention controls, schema/version governance, scheduled ingestion, alert routing, observability, and operational ownership.
+
+
+## Subgroup probability calibration
+
+Training computes diagnostic calibration summaries on each held-out test partition for contract type and fixed product-usage bands (low < 0.33, medium 0.33–0.67, high >= 0.67). Each reported segment includes sample count, churn prevalence, Brier score, ECE, and reliability bins. Segments below 30 rows are omitted by default. The dashboard exposes segment tables and a selected-segment reliability curve. These slices can reveal aggregate differences worth investigating, but they are not a fairness assessment, causal analysis, or proof of statistically significant differences; small samples and subgroup uncertainty must be considered.
