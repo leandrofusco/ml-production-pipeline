@@ -124,7 +124,8 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Initial Streamlit dashboard for monitoring history, performance trends, and latest drift details.
 - [x] Reproducible synthetic monitoring demo that calculates and persists feature drift and delayed-label performance from a trained model.
 - [ ] Automated scheduling/data ingestion, operational alerting, and production-grade shared persistence.
-- [ ] Calibration study, business-value intervention policy, Airflow, and dashboard.
+- [x] Initial probability-calibration diagnostics (Brier score, reliability bins, and ECE); a full calibration study and business-value intervention policy remain future work.
+- [ ] Airflow, and production-grade operational dashboard.
 
 ## Responsible use
 
