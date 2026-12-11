@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import pandas as pd
+from sklearn.model_selection import GroupShuffleSplit
 
 TARGET = "churned"
 DATE_COLUMN = "snapshot_date"
@@ -110,4 +111,56 @@ def temporal_train_validation_test_split(
 
     if train.empty or validation.empty or test.empty:
         raise ValueError("Temporal split produced an empty partition")
+    return train, validation, test
+
+
+def customer_group_train_validation_test_split(
+    data: pd.DataFrame,
+    customer_column: str = "customer_id",
+    train_fraction: float = 0.6,
+    validation_fraction: float = 0.2,
+    random_state: int = 42,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Split by customer so no customer appears in multiple partitions.
+
+    Unlike the chronological split, this estimates generalization to customers
+    that were not represented during model fitting. Snapshot dates are not
+    constrained to be disjoint across these customer-level partitions.
+    """
+    _validate_temporal_input(data)
+    if customer_column not in data.columns:
+        raise ValueError(f"Missing customer grouping column: {customer_column}")
+    if data[customer_column].isna().any():
+        raise ValueError(f"{customer_column!r} cannot contain missing values")
+    if (
+        train_fraction <= 0
+        or validation_fraction <= 0
+        or train_fraction + validation_fraction >= 1
+    ):
+        raise ValueError(
+            "Fractions must be positive and leave a non-empty test partition"
+        )
+    groups = data[customer_column]
+    if groups.nunique() < 5:
+        raise ValueError("At least five distinct customers are required")
+
+    test_fraction = 1.0 - train_fraction - validation_fraction
+    first_split = GroupShuffleSplit(
+        n_splits=1, test_size=test_fraction, random_state=random_state
+    )
+    remaining_idx, test_idx = next(first_split.split(data, groups=groups))
+    remaining = data.iloc[remaining_idx]
+    remaining_groups = groups.iloc[remaining_idx]
+    validation_share = validation_fraction / (train_fraction + validation_fraction)
+    second_split = GroupShuffleSplit(
+        n_splits=1, test_size=validation_share, random_state=random_state
+    )
+    train_rel, validation_rel = next(
+        second_split.split(remaining, groups=remaining_groups)
+    )
+    train = remaining.iloc[train_rel].copy()
+    validation = remaining.iloc[validation_rel].copy()
+    test = data.iloc[test_idx].copy()
+    if train.empty or validation.empty or test.empty:
+        raise ValueError("Customer-group split produced an empty partition")
     return train, validation, test
