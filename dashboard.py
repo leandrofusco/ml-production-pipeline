@@ -1,8 +1,11 @@
-"""Local Streamlit dashboard for persisted model-monitoring runs.
+"""Local Streamlit dashboard for calibration and persisted model monitoring.
 
 Run with: streamlit run dashboard.py
 """
 from __future__ import annotations
+
+import json
+from pathlib import Path
 
 import pandas as pd
 import streamlit as st
@@ -12,8 +15,80 @@ from churn_ml.monitoring_store import DEFAULT_DB_PATH, load_monitoring_runs
 
 st.set_page_config(page_title="Churn Model Monitoring", layout="wide")
 st.title("Customer Health & Churn — Model Monitoring")
-st.caption(f"Monitoring history: {DEFAULT_DB_PATH}")
 
+# Training writes this artifact alongside the serialized model. Keeping the
+# calibration view independent of the monitoring database lets users inspect
+# the latest offline evaluation before any monitoring runs have been recorded.
+metrics_path = Path("artifacts/metrics.json")
+st.subheader("Probability calibration")
+if metrics_path.is_file():
+    try:
+        training_metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
+        evaluations = {"Temporal holdout": training_metrics.get("calibration")}
+        unseen = training_metrics.get("unseen_customer_evaluation", {})
+        if unseen.get("calibration"):
+            evaluations["Unseen-customer holdout"] = unseen["calibration"]
+        evaluations = {
+            label: result
+            for label, result in evaluations.items()
+            if isinstance(result, dict) and result.get("bins")
+        }
+        if evaluations:
+            selected_evaluation = st.selectbox(
+                "Evaluation strategy", list(evaluations)
+            )
+            calibration = evaluations[selected_evaluation]
+            bins = pd.DataFrame(calibration["bins"])
+            chart = bins.rename(
+                columns={
+                    "mean_predicted_probability": "Mean predicted probability",
+                    "observed_event_rate": "Observed event rate",
+                }
+            )
+            chart["Perfect calibration"] = chart[
+                "Mean predicted probability"
+            ]
+            st.metric(
+                "Expected calibration error (ECE)",
+                f"{calibration['expected_calibration_error']:.4f}",
+            )
+            st.line_chart(
+                chart,
+                x="Mean predicted probability",
+                y=["Observed event rate", "Perfect calibration"],
+            )
+            st.caption(
+                "Each point represents a non-empty equal-width probability bin. "
+                "Closer alignment with the diagonal indicates better agreement "
+                "between predicted probabilities and observed event rates. "
+                "Interpret alongside bin counts and sample size."
+            )
+            st.dataframe(
+                bins.rename(
+                    columns={
+                        "bin_lower": "Bin lower bound",
+                        "bin_upper": "Bin upper bound",
+                        "count": "Rows",
+                        "mean_predicted_probability": "Mean predicted probability",
+                        "observed_event_rate": "Observed event rate",
+                    }
+                ),
+                use_container_width=True,
+                hide_index=True,
+            )
+        else:
+            st.info("The metrics artifact does not contain calibration bins.")
+    except (OSError, json.JSONDecodeError, TypeError, ValueError, KeyError) as exc:
+        st.warning(f"Could not read calibration metrics from {metrics_path}: {exc}")
+else:
+    st.info(
+        "No training metrics found. Run the training command to create "
+        "artifacts/metrics.json and populate this calibration view."
+    )
+
+st.divider()
+st.subheader("Monitoring history")
+st.caption(f"Monitoring history: {DEFAULT_DB_PATH}")
 runs = load_monitoring_runs(DEFAULT_DB_PATH, limit=500)
 if not runs:
     st.info(
