@@ -43,6 +43,39 @@ def select_f1_threshold(y_true, probabilities: np.ndarray) -> float:
     return float(max(scores, key=lambda item: (item[0], item[1]))[1])
 
 
+
+def calibration_summary(y_true, probabilities: np.ndarray, n_bins: int = 10) -> dict[str, Any]:
+    """Return equal-width reliability bins and expected calibration error."""
+    probabilities = np.asarray(probabilities, dtype=float)
+    outcomes = np.asarray(y_true, dtype=int)
+    if len(outcomes) != len(probabilities) or len(outcomes) == 0:
+        raise ValueError("y_true and probabilities must have equal non-zero length")
+    if n_bins < 2:
+        raise ValueError("n_bins must be at least 2")
+    if not np.isfinite(probabilities).all() or (probabilities < 0).any() or (probabilities > 1).any():
+        raise ValueError("probabilities must be finite values between 0 and 1")
+
+    bin_ids = np.minimum((probabilities * n_bins).astype(int), n_bins - 1)
+    bins = []
+    weighted_gap = 0.0
+    for bin_index in range(n_bins):
+        mask = bin_ids == bin_index
+        count = int(mask.sum())
+        if count == 0:
+            continue
+        mean_probability = float(probabilities[mask].mean())
+        observed_rate = float(outcomes[mask].mean())
+        weighted_gap += count / len(outcomes) * abs(mean_probability - observed_rate)
+        bins.append({
+            "bin_lower": bin_index / n_bins,
+            "bin_upper": (bin_index + 1) / n_bins,
+            "count": count,
+            "mean_predicted_probability": mean_probability,
+            "observed_event_rate": observed_rate,
+        })
+    return {"expected_calibration_error": float(weighted_gap), "bins": bins}
+
+
 def _fit_and_evaluate(
     train_data,
     validation_data,
@@ -75,6 +108,7 @@ def _fit_and_evaluate(
         "roc_auc": float(roc_auc_score(y_test, test_probabilities)),
         "pr_auc": float(average_precision_score(y_test, test_probabilities)),
         "brier_score": float(brier_score_loss(y_test, test_probabilities)),
+        "calibration": calibration_summary(y_test, test_probabilities),
         "precision": float(
             precision_score(y_test, test_predictions, zero_division=0)
         ),
@@ -160,11 +194,17 @@ def train(
             for key, value in temporal_metrics.items()
             if isinstance(value, (int, float))
         }
+        logged_metrics["temporal_expected_calibration_error"] = (
+            temporal_metrics["calibration"]["expected_calibration_error"]
+        )
         logged_metrics.update({
             f"unseen_customer_{key}": value
             for key, value in unseen_customer_metrics.items()
             if isinstance(value, (int, float))
         })
+        logged_metrics["unseen_customer_expected_calibration_error"] = (
+            unseen_customer_metrics["calibration"]["expected_calibration_error"]
+        )
         mlflow.log_metrics(logged_metrics)
         mlflow.log_artifact(str(model_path))
         mlflow.log_artifact(str(metrics_path))
