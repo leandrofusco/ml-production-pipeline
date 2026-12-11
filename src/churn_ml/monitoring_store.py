@@ -180,6 +180,7 @@ def load_monitoring_alerts(
     path = Path(db_path)
     if not path.exists():
         return []
+    initialize_monitoring_store(path)  # Creates the alert table for pre-alert databases.
     query = (
         "SELECT alert_key, monitor_type, severity, status, title, first_seen, "
         "last_seen, last_run_id, occurrences FROM monitoring_alerts"
