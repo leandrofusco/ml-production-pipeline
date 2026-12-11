@@ -19,7 +19,7 @@ from sklearn.metrics import (
     roc_auc_score,
 )
 
-from churn_ml.data import make_synthetic_churn_data
+from churn_ml.data import make_synthetic_longitudinal_churn_data
 from churn_ml.features import (
     FEATURE_COLUMNS,
     TARGET,
@@ -44,12 +44,14 @@ def select_f1_threshold(y_true, probabilities: np.ndarray) -> float:
 
 def train(
     output_dir: Path,
-    n_rows: int = 6000,
+    n_customers: int = 1000,
     random_state: int = 42,
 ) -> dict[str, Any]:
     """Fit on the oldest window, tune on validation, and evaluate the future test."""
-    data = make_synthetic_churn_data(
-        n_rows=n_rows,
+    data = make_synthetic_longitudinal_churn_data(
+        n_customers=n_customers,
+        n_months=24,
+        horizon_days=90,
         random_state=random_state,
     )
     train_data, validation_data, test_data = (
@@ -95,6 +97,10 @@ def train(
         "recall": float(recall_score(y_test, test_predictions, zero_division=0)),
         "f1": float(f1_score(y_test, test_predictions, zero_division=0)),
         "selected_threshold": threshold,
+        "customers": int(data.customer_id.nunique()),
+        "train_customers": int(train_data.customer_id.nunique()),
+        "validation_customers": int(validation_data.customer_id.nunique()),
+        "test_customers": int(test_data.customer_id.nunique()),
         "train_rows": int(len(train_data)),
         "validation_rows": int(len(validation_data)),
         "test_rows": int(len(test_data)),
@@ -128,6 +134,9 @@ def train(
                 "learning_rate": 0.04,
                 "num_leaves": 24,
                 "random_state": random_state,
+                "n_customers": n_customers,
+                "n_months": 24,
+                "label_horizon_days": 90,
                 "train_fraction": 0.6,
                 "validation_fraction": 0.2,
             }
@@ -152,11 +161,11 @@ def main() -> None:
         type=Path,
         default=Path("artifacts"),
     )
-    parser.add_argument("--rows", type=int, default=6000)
+    parser.add_argument("--customers", type=int, default=1000)
     parser.add_argument("--seed", type=int, default=42)
     args = parser.parse_args()
 
-    result = train(args.output_dir, args.rows, args.seed)
+    result = train(args.output_dir, args.customers, args.seed)
     print(json.dumps(result, indent=2))
 
 
