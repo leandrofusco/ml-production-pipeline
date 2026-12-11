@@ -218,6 +218,41 @@ if performance_runs:
     st.line_chart(metrics.set_index("Date (UTC)")[["ROC-AUC", "PR-AUC", "F1"]])
     st.dataframe(metrics, use_container_width=True, hide_index=True)
 
+    latest_change = performance_runs[0]["result"].get("performance_change", {})
+    st.subheader("Earliest vs. latest labeled cohort")
+    change_status = latest_change.get("status", "not_available")
+    st.write(f"Comparison status: **{change_status}**")
+    if change_status == "insufficient_data":
+        st.info(
+            "At least 30 labeled predictions are required in both endpoint "
+            "periods. This comparison is withheld when either cohort is too small."
+        )
+    elif latest_change.get("deltas"):
+        delta = latest_change["deltas"]
+        change_cols = st.columns(3)
+        for column, metric, label in zip(
+            change_cols,
+            ("roc_auc", "brier_score", "f1"),
+            ("ROC-AUC change", "Brier change", "F1 change"),
+        ):
+            value = delta.get(metric)
+            column.metric(label, "N/A" if value is None else f"{value:+.3f}")
+        st.caption(
+            f"Reference: {latest_change.get('reference_period')} "
+            f"({latest_change.get('reference_rows')} rows) · "
+            f"Latest: {latest_change.get('current_period')} "
+            f"({latest_change.get('current_rows')} rows). "
+            "Thresholds are operational review heuristics, not significance tests."
+        )
+        st.warning(
+            "A performance deterioration signal does not prove concept drift. "
+            "Investigate input/data quality, seasonality, cohort composition, "
+            "label maturity and changes to the churn definition."
+        ) if change_status == "review_required" else st.info(
+            "No configured deterioration threshold was breached; this does not "
+            "guarantee stable performance."
+        )
+
 drift_runs = [run for run in runs if run["monitor_type"] == "feature_drift"]
 if drift_runs:
     st.subheader("Latest feature drift details")
