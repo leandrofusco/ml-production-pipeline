@@ -42,7 +42,7 @@ They provide a lightweight, reproducible local demonstration of persistence and 
 
 ## Be ready to discuss limitations
 
-- The synthetic generator creates independent subscription observations, not repeated snapshots for stable customer IDs. The trajectory utility is a separate component that consumes dated risk snapshots. A production longitudinal design would need customer identifiers, point-in-time feature construction, and label-maturity/censoring rules.
+- The synthetic generator creates repeated monthly snapshots for stable customer IDs and a forward 90-day churn label. It excludes snapshots after churn and snapshots whose 90-day outcome window is not fully observed. The chronological split can place the same customer in earlier and later partitions; this estimates future-period performance for an evolving customer population, not performance on entirely unseen customers. A separate group-based holdout would be needed for that question.
 
 - The data-generating process is synthetic and cannot establish real-world model performance.
 - The risk bands and PSI thresholds are illustrative.
