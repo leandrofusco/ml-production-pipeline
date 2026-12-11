@@ -1,7 +1,7 @@
 import pandas as pd
 import pytest
 
-from churn_ml.data import make_synthetic_churn_data
+from churn_ml.data import make_synthetic_churn_data, make_synthetic_longitudinal_churn_data
 from churn_ml.features import (
     FEATURE_COLUMNS,
     prepare_features,
@@ -84,3 +84,29 @@ def test_temporal_split_keeps_identical_dates_in_one_partition():
     assert train.snapshot_date.nunique() == 2
     assert validation.snapshot_date.nunique() == 1
     assert test.snapshot_date.nunique() == 1
+
+
+
+def test_longitudinal_data_has_repeated_stable_customer_ids_and_mature_labels():
+    data = make_synthetic_longitudinal_churn_data(
+        n_customers=100, n_months=18, random_state=11
+    )
+    counts = data.groupby("customer_id").size()
+    assert counts.max() > 1
+    assert data.customer_id.nunique() <= 100
+    assert set(data.churned.unique()).issubset({0, 1})
+    assert data.groupby("customer_id").snapshot_date.apply(
+        lambda dates: dates.is_monotonic_increasing
+    ).all()
+
+
+def test_longitudinal_generator_is_reproducible():
+    pd.testing.assert_frame_equal(
+        make_synthetic_longitudinal_churn_data(50, 12, 60, 5),
+        make_synthetic_longitudinal_churn_data(50, 12, 60, 5),
+    )
+
+
+def test_longitudinal_generator_rejects_invalid_customer_count():
+    with pytest.raises(ValueError, match="n_customers"):
+        make_synthetic_longitudinal_churn_data(n_customers=10)
