@@ -42,6 +42,8 @@ They provide a lightweight, reproducible local demonstration of persistence and 
 
 ## Be ready to discuss limitations
 
+- The synthetic generator creates independent subscription observations, not repeated snapshots for stable customer IDs. The trajectory utility is a separate component that consumes dated risk snapshots. A production longitudinal design would need customer identifiers, point-in-time feature construction, and label-maturity/censoring rules.
+
 - The data-generating process is synthetic and cannot establish real-world model performance.
 - The risk bands and PSI thresholds are illustrative.
 - F1 threshold selection is not necessarily aligned with retention economics.
