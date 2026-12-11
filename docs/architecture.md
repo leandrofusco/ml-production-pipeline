@@ -28,7 +28,7 @@ flowchart TD
 
 ## Model development
 
-- The data is ordered by snapshot date and split into chronological 60% training, 20% validation, and 20% test windows by default.
+- Synthetic records are ordered by distinct snapshot date and split into chronological 60% training, 20% validation, and 20% test windows by default. Records sharing a date stay together. The generated dataset contains independent observations, not persistent customer IDs or repeated customer histories.
 - The LightGBM classifier is fitted only on the training window.
 - The F1 threshold is selected on validation probabilities; the future test window is reserved for final reporting.
 - The reported ROC-AUC and PR-AUC evaluate ranking; Brier score evaluates probabilistic error; precision, recall, and F1 depend on the selected operating threshold.
@@ -47,6 +47,10 @@ The default warning (0.10) and critical (0.25) thresholds are operational heuris
 Performance monitoring joins predictions to observed binary churn outcomes once labels are available. Unlabeled records are excluded and counted. Metrics are grouped by prediction date, so recently scored cohorts may be incomplete until the outcome window matures.
 
 ROC-AUC and PR-AUC are unavailable for a period containing only one outcome class. They are represented as null rather than zero.
+
+## Synthetic-data and longitudinal limitations
+
+The training generator creates independent synthetic subscription observations with snapshot dates; it does not create a customer-level panel or simulate repeated observations for the same customer. The trajectory utility accepts externally supplied dated risk snapshots and is tested independently. A realistic longitudinal training/evaluation design would require stable customer identifiers, point-in-time feature snapshots, customer-level outcome windows, and explicit rules for repeated observations and censoring.
 
 ## Information boundaries in customer reporting
 
