@@ -50,7 +50,7 @@ ROC-AUC and PR-AUC are unavailable for a period containing only one outcome clas
 
 ## Synthetic-data and longitudinal limitations
 
-The training generator creates independent synthetic subscription observations with snapshot dates; it does not create a customer-level panel or simulate repeated observations for the same customer. The trajectory utility accepts externally supplied dated risk snapshots and is tested independently. A realistic longitudinal training/evaluation design would require stable customer identifiers, point-in-time feature snapshots, customer-level outcome windows, and explicit rules for repeated observations and censoring.
+The synthetic training generator creates a customer-level panel with stable IDs and monthly snapshots. Its binary target represents a simulated churn event within the next 90 days. A snapshot is retained only when its outcome window is fully observable, and observations at or after the customer's churn event are removed. This is a simplified synthetic label-maturity and censoring policy; real data would require explicit event definitions, competing-risk decisions, and point-in-time feature governance. The temporal split permits customer overlap across partitions, so its estimate is about future periods for a population that can include previously observed customers. A separate customer-group holdout would be needed to estimate performance on entirely unseen customers.
 
 ## Information boundaries in customer reporting
 
