@@ -90,15 +90,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 - Distinct snapshot dates are ordered chronologically: the earliest 60% is training, the next 20% validation, and the latest 20% is held out for final testing. All records sharing a date remain in the same partition.
 - The classification threshold is selected using validation F1 only; test metrics are calculated on the later holdout.
-- This F1-based threshold is an explicit baseline, not necessarily the right business objective. A real retention policy should consider intervention capacity, calibration, expected value, and false-positive / false-negative costs.
-- Brier score is a probability-quality metric, but does not replace a full calibration study.
-- PSI thresholds (0.10 warning / 0.25 critical by default) are operational heuristics and should be calibrated to the feature, population, and business context.
-- Input drift is not equivalent to model-performance degradation; performance monitoring requires delayed labels and metrics over time.
-- Delayed performance metrics exclude predictions without observed outcomes and group labeled cases by prediction month. Recent cohorts can be incomplete until the churn observation window matures.
-- ROC-AUC and PR-AUC are reported as unavailable when a period contains only one outcome class; do not interpret missing AUC as zero.
-- Feature availability must be defined at prediction time to avoid temporal leakage.
-- Churn risk is a model estimate, not proof that a customer intends to leave. Human review and customer context remain essential.
-
+- A separate customer-group split is available to keep every customer in exactly one partition. It estimates generalization to unseen customers, a different question from future-period performance for an evolving population. The two split strategies should not be conflated; the group split does not enforce chronological separation.
 ## API example
 
 POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/feature-drift` accepts non-empty `reference_rows` and `current_rows`, calculates PSI/missingness, and persists the result automatically. POST `/monitoring/performance` accepts `prediction_rows` with prediction dates, probabilities, and observed binary outcomes, calculates delayed-label metrics, and persists the result automatically. POST `/monitoring/runs` remains available to store an already-computed result; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
