@@ -117,7 +117,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 
 ## Roadmap
 
-- [x] Synthetic subscription records, leakage-aware features, and date-disjoint temporal splits (not a longitudinal customer panel).
+- [x] Longitudinal synthetic subscription snapshots with stable customer IDs, forward 90-day churn labels, and date-disjoint temporal splits.
 - [x] Validation-only threshold selection and future-window evaluation.
 - [x] LightGBM baseline and MLflow tracking.
 - [x] FastAPI, tests, Docker, and CI.
