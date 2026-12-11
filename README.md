@@ -1,5 +1,9 @@
 # Customer Health & Churn Intelligence
 
+[![CI](https://github.com/leandrofusco/ml-production-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/leandrofusco/ml-production-pipeline/actions/workflows/ci.yml)
+
+> Synthetic-data portfolio project demonstrating temporal churn modeling, explainable customer reports, and model monitoring.
+
 A privacy-safe reference implementation for estimating customer churn risk from behavioral patterns and translating model signals into proactive customer-success actions. Uses **synthetic data only**; it contains no company code, customer data, credentials, or proprietary business rules.
 
 ## Product concept
@@ -53,6 +57,8 @@ The current prototype generates per-customer reports and feature contributions. 
 The baseline includes population-level behavioral prediction, customer-level explanations, reusable trajectory and peer-comparison utilities, and a structured qualitative-context section for reports. It does not claim to reproduce any proprietary workflow, transcript classifier, or retention measurement process.
 
 ## Architecture
+
+See [Architecture and design decisions](docs/architecture.md) for the detailed flow, monitoring boundaries, and deployment limitations. For interview preparation, see the [Technical interview guide](docs/interview-guide.md).
 
 ```text
 Historical behavioral patterns -> Feature preparation -> Temporal train/validation/test
