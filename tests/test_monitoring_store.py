@@ -114,3 +114,16 @@ def test_alert_query_validates_status_and_limit(tmp_path):
         load_monitoring_alerts(tmp_path / "missing.db", status="unknown")
     with pytest.raises(ValueError, match="limit"):
         load_monitoring_alerts(tmp_path / "missing.db", limit=0)
+
+
+def test_alert_reader_initializes_alert_table_for_legacy_database(tmp_path):
+    import sqlite3
+    from churn_ml.monitoring_store import load_monitoring_alerts
+
+    db_path = tmp_path / "legacy.db"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            "CREATE TABLE monitoring_runs (id INTEGER PRIMARY KEY, created_at TEXT, "
+            "monitor_type TEXT, status TEXT, labeled_rows INTEGER, payload_json TEXT)"
+        )
+    assert load_monitoring_alerts(db_path) == []
