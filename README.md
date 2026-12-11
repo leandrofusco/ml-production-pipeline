@@ -34,7 +34,7 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - Input feature-distribution drift monitoring using PSI, with configurable warning/critical thresholds and missingness tracking.
 - Delayed-label performance monitoring by prediction cohort: ROC-AUC, PR-AUC, Brier score, precision, recall, F1, churn prevalence, and prediction rate.
 - SQLite persistence for monitoring snapshots, with API endpoints to record and retrieve monitoring history.
-- Streamlit dashboard for run history, delayed-label performance trends, and latest feature-drift details.
+- Streamlit dashboard for training-time probability calibration (temporal and unseen-customer reliability curves), monitoring run history, delayed-label performance trends, and latest feature-drift details.
 - Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report
@@ -84,7 +84,7 @@ PYTHONPATH=src python -m churn_ml.train
 PYTHONPATH=src uvicorn churn_ml.api:app --reload
 ```
 
-Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. Generate reproducible drift and delayed-performance monitoring records from the trained model with `PYTHONPATH=src python scripts/run_monitoring_demo.py`; this writes two monitoring runs to `artifacts/monitoring_history.db`. API documentation: http://127.0.0.1:8000/docs. In a second terminal, launch the local monitoring dashboard with `PYTHONPATH=src streamlit run dashboard.py`.
+Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and creates a local MLflow run. Start the experiment UI with `mlflow ui`. The dashboard also reads `artifacts/metrics.json` to show reliability curves and ECE for the temporal and unseen-customer holdouts. Generate reproducible drift and delayed-performance monitoring records from the trained model with `PYTHONPATH=src python scripts/run_monitoring_demo.py`; this writes two monitoring runs to `artifacts/monitoring_history.db`. API documentation: http://127.0.0.1:8000/docs. In a second terminal, launch the local monitoring dashboard with `PYTHONPATH=src streamlit run dashboard.py`.
 
 ## Evaluation methodology
 
@@ -122,7 +122,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [x] Initial input data-drift monitoring using PSI and missingness rates.
 - [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
 - [x] Local SQLite persistence and API endpoints for monitoring history.
-- [x] Initial Streamlit dashboard for monitoring history, performance trends, and latest drift details.
+- [x] Streamlit dashboard with temporal and unseen-customer reliability curves, ECE, monitoring history, performance trends, and latest drift details.
 - [x] Reproducible synthetic monitoring demo that calculates and persists feature drift and delayed-label performance from a trained model.
 - [ ] Automated scheduling/data ingestion, operational alerting, and production-grade shared persistence.
 - [x] Initial probability-calibration diagnostics (Brier score, reliability bins, and ECE); a full calibration study and business-value intervention policy remain future work.
