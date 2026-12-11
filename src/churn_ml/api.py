@@ -17,7 +17,11 @@ from churn_ml.monitoring_service import (
     run_and_store_delayed_performance,
     run_and_store_feature_drift,
 )
-from churn_ml.monitoring_store import load_monitoring_runs, save_monitoring_run
+from churn_ml.monitoring_store import (
+    load_monitoring_alerts,
+    load_monitoring_runs,
+    save_monitoring_run,
+)
 from churn_ml.report import build_customer_report
 from churn_ml.trajectory import summarize_risk_trajectory
 
@@ -202,5 +206,17 @@ def monitoring_history(
                 limit=limit,
             )
         }
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+
+@app.get("/monitoring/alerts")
+def monitoring_alerts(
+    status: Literal["active", "resolved"] | None = None,
+    limit: int = 100,
+):
+    try:
+        return {"alerts": load_monitoring_alerts(status=status, limit=limit)}
     except ValueError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
