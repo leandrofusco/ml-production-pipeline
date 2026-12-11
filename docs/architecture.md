@@ -1,0 +1,64 @@
+# Architecture and design decisions
+
+## Scope
+
+This repository is a privacy-safe reference implementation of a customer churn and health workflow. All generated records are synthetic. It demonstrates engineering patterns and model-monitoring mechanics; it does not reproduce any employer's production system or claim production readiness.
+
+## End-to-end flow
+
+```mermaid
+flowchart TD
+    A[Synthetic historical snapshots] --> B[Schema and feature preparation]
+    B --> C[Chronological train / validation / test split]
+    C --> D[LightGBM training]
+    D --> E[Validation-only threshold selection]
+    E --> F[Future-window evaluation]
+    D --> G[Serialized model artifact]
+    G --> H[FastAPI inference]
+    H --> I[Customer probability and risk band]
+    H --> J[TreeSHAP explanation]
+    J --> K[Customer report]
+    L[Reference and current feature batches] --> M[PSI and missingness checks]
+    N[Predictions with matured outcomes] --> O[Delayed-label metrics]
+    M --> P[Monitoring service]
+    O --> P
+    P --> Q[SQLite monitoring history]
+    Q --> R[Streamlit dashboard]
+```
+
+## Model development
+
+- The data is ordered by snapshot date and split into chronological 60% training, 20% validation, and 20% test windows by default.
+- The LightGBM classifier is fitted only on the training window.
+- The F1 threshold is selected on validation probabilities; the future test window is reserved for final reporting.
+- The reported ROC-AUC and PR-AUC evaluate ranking; Brier score evaluates probabilistic error; precision, recall, and F1 depend on the selected operating threshold.
+- The threshold search is an illustrative baseline. A real retention operation should select it based on intervention capacity, calibrated probabilities, and the costs of false positives and false negatives.
+
+## Two distinct monitoring questions
+
+### Input data drift
+
+The feature monitor compares reference and current feature distributions using PSI. Numeric features use bins defined from reference quantiles; categorical features compare category frequencies. Missingness rates are reported separately.
+
+The default warning (0.10) and critical (0.25) thresholds are operational heuristics, not universal significance thresholds. PSI is a distribution-shift signal, not evidence that predictive quality has degraded.
+
+### Delayed-label performance
+
+Performance monitoring joins predictions to observed binary churn outcomes once labels are available. Unlabeled records are excluded and counted. Metrics are grouped by prediction date, so recently scored cohorts may be incomplete until the outcome window matures.
+
+ROC-AUC and PR-AUC are unavailable for a period containing only one outcome class. They are represented as null rather than zero.
+
+## Information boundaries in customer reporting
+
+The report distinguishes:
+1. **Predictive features:** variables passed to the model and used to calculate the probability.
+2. **Complementary relationship context:** structured event summaries displayed separately; they do not change the model score.
+3. **Observed outcomes:** matured churn labels used for retrospective performance measurement.
+
+This prevents qualitative context from being misrepresented as a model feature or a causal explanation.
+
+## Persistence and deployment boundary
+
+SQLite is used to make local demonstrations reproducible. The API endpoints and Streamlit dashboard share the local monitoring history file. This setup is not suitable for multi-instance deployment, concurrent high-volume writes, or untrusted public access without additional controls.
+
+Before production use, add authentication and authorization, managed transactional storage, data-retention controls, schema/version governance, scheduled ingestion, alert routing, observability, and operational ownership.
