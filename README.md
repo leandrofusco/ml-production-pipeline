@@ -90,6 +90,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 
 - Distinct snapshot dates are ordered chronologically: the earliest 60% is training, the next 20% validation, and the latest 20% is held out for final testing. All records sharing a date remain in the same partition.
 - The classification threshold is selected using validation F1 only; test metrics are calculated on the later holdout.
+- Brier score, equal-width reliability bins, and expected calibration error (ECE) provide initial probability-calibration diagnostics. ECE depends on binning and sample size; these diagnostics do not replace calibration plots, confidence intervals, subgroup analysis, or evaluation on representative real-world data.
 - A separate customer-group split is available to keep every customer in exactly one partition. It estimates generalization to unseen customers, a different question from future-period performance for an evolving population. The two split strategies should not be conflated; the group split does not enforce chronological separation.
 ## API example
 
