@@ -290,23 +290,26 @@ if performance_runs:
             f"({latest_change.get('current_rows')} rows). "
             "Thresholds are operational review heuristics, not significance tests."
         )
-        st.warning(
-            "A performance deterioration signal does not prove concept drift. "
-            "Investigate input/data quality, seasonality, cohort composition, "
-            "label maturity and changes to the churn definition."
-        ) if change_status == "review_required" else st.info(
-            "No configured deterioration threshold was breached; this does not "
-            "guarantee stable performance."
-        )
+        if change_status == "review_required":
+            st.warning(
+                "A performance deterioration signal does not prove concept drift. "
+                "Investigate input/data quality, seasonality, cohort composition, "
+                "label maturity and changes to the churn definition."
+            )
+        else:
+            st.info(
+                "No configured deterioration threshold was breached; this does not "
+                "guarantee stable performance."
+            )
 
 drift_runs = [run for run in runs if run["monitor_type"] == "feature_drift"]
 if drift_runs:
     st.subheader("Latest feature drift details")
     latest = drift_runs[0]
-    st.write(
-        f"Latest status: **{latest['status']}** · "
-        f"Recorded at {latest['created_at']}"
-    )
+    st.markdown(
+    f"Latest status: **{latest['status']}** · "
+    f"Recorded at {latest['created_at']}"
+)
     feature_rows = [
         {"Feature": feature, **details}
         for feature, details in latest["result"].get("features", {}).items()

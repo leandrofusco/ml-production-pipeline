@@ -9,3 +9,10 @@ artifacts/*.pkl
 mlruns/
 .env
 .DS_Store
+
+# Local editor settings
+.vscode/
+
+# Local experiment and monitoring artifacts
+/artifacts/
+mlflow.db
