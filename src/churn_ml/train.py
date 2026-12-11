@@ -9,6 +9,7 @@ from typing import Any
 import joblib
 import mlflow
 import numpy as np
+import pandas as pd
 from lightgbm import LGBMClassifier
 from sklearn.metrics import (
     average_precision_score,
@@ -76,6 +77,58 @@ def calibration_summary(y_true, probabilities: np.ndarray, n_bins: int = 10) -> 
     return {"expected_calibration_error": float(weighted_gap), "bins": bins}
 
 
+def subgroup_calibration_summary(
+    test_data,
+    probabilities: np.ndarray,
+    min_segment_size: int = 30,
+    n_bins: int = 5,
+) -> dict[str, Any]:
+    """Summarize calibration by contract type and fixed product-usage bands.
+
+    Small segments are omitted to avoid presenting highly unstable estimates.
+    Product-usage cutoffs are fixed, interpretable thresholds, not test-derived
+    quantiles. These are diagnostic slices, not causal or fairness conclusions.
+    """
+    probabilities = np.asarray(probabilities, dtype=float)
+    if len(test_data) != len(probabilities) or len(test_data) == 0:
+        raise ValueError("test_data and probabilities must have equal non-zero length")
+    if min_segment_size < 1:
+        raise ValueError("min_segment_size must be positive")
+    if "contract_type" not in test_data or "product_usage" not in test_data:
+        raise ValueError("test_data must contain contract_type and product_usage")
+
+    usage = test_data["product_usage"].astype(float)
+    segments = {
+        "contract_type": test_data["contract_type"].astype(str),
+        "product_usage_band": pd.cut(
+            usage,
+            bins=[-np.inf, 0.33, 0.67, np.inf],
+            labels=["low", "medium", "high"],
+            right=False,
+        ).astype(str),
+    }
+    outcomes = test_data[TARGET].to_numpy(dtype=int)
+    summaries: dict[str, Any] = {}
+    for dimension, labels in segments.items():
+        rows = []
+        for segment in sorted(labels.unique()):
+            mask = labels.to_numpy() == segment
+            count = int(mask.sum())
+            if count < min_segment_size:
+                continue
+            y_segment = outcomes[mask]
+            p_segment = probabilities[mask]
+            rows.append({
+                "segment": segment,
+                "count": count,
+                "churn_rate": float(y_segment.mean()),
+                "brier_score": float(brier_score_loss(y_segment, p_segment)),
+                **calibration_summary(y_segment, p_segment, n_bins=n_bins),
+            })
+        summaries[dimension] = rows
+    return summaries
+
+
 def _fit_and_evaluate(
     train_data,
     validation_data,
@@ -109,6 +162,9 @@ def _fit_and_evaluate(
         "pr_auc": float(average_precision_score(y_test, test_probabilities)),
         "brier_score": float(brier_score_loss(y_test, test_probabilities)),
         "calibration": calibration_summary(y_test, test_probabilities),
+        "subgroup_calibration": subgroup_calibration_summary(
+            test_data, test_probabilities
+        ),
         "precision": float(
             precision_score(y_test, test_predictions, zero_division=0)
         ),
