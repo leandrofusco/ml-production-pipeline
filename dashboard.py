@@ -10,7 +10,11 @@ from pathlib import Path
 import pandas as pd
 import streamlit as st
 
-from churn_ml.monitoring_store import DEFAULT_DB_PATH, load_monitoring_runs
+from churn_ml.monitoring_store import (
+    DEFAULT_DB_PATH,
+    load_monitoring_alerts,
+    load_monitoring_runs,
+)
 
 
 st.set_page_config(page_title="Churn Model Monitoring", layout="wide")
@@ -164,6 +168,48 @@ st.divider()
 st.subheader("Monitoring history")
 st.caption(f"Monitoring history: {DEFAULT_DB_PATH}")
 runs = load_monitoring_runs(DEFAULT_DB_PATH, limit=500)
+alerts = load_monitoring_alerts(DEFAULT_DB_PATH, limit=200)
+st.subheader("Alert center")
+active_alerts = [alert for alert in alerts if alert["status"] == "active"]
+if active_alerts:
+    alert_table = pd.DataFrame(
+        [
+            {
+                "Severity": alert["severity"].upper(),
+                "Alert": alert["title"],
+                "Occurrences": alert["occurrences"],
+                "First seen": alert["first_seen"],
+                "Last seen": alert["last_seen"],
+                "Last run": alert["last_run_id"],
+            }
+            for alert in active_alerts
+        ]
+    )
+    st.dataframe(alert_table, use_container_width=True, hide_index=True)
+else:
+    st.success("No active monitoring alerts.")
+
+with st.expander("Resolved alert history"):
+    resolved_alerts = [alert for alert in alerts if alert["status"] == "resolved"]
+    if resolved_alerts:
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {
+                        "Severity": alert["severity"].upper(),
+                        "Alert": alert["title"],
+                        "Occurrences": alert["occurrences"],
+                        "First seen": alert["first_seen"],
+                        "Last seen": alert["last_seen"],
+                    }
+                    for alert in resolved_alerts
+                ]
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
+    else:
+        st.caption("No resolved alerts recorded yet.")
 if not runs:
     st.info(
         "No monitoring runs have been persisted yet. Record feature-drift or "
