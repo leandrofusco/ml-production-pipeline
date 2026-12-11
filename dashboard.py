@@ -87,6 +87,80 @@ else:
     )
 
 st.divider()
+st.subheader("Calibration by customer segment")
+segment_evaluations = {
+    "Temporal holdout": training_metrics.get("subgroup_calibration")
+    if "training_metrics" in locals() else None,
+    "Unseen-customer holdout": training_metrics.get(
+        "unseen_customer_evaluation", {}
+    ).get("subgroup_calibration")
+    if "training_metrics" in locals() else None,
+}
+available_segment_evaluations = {
+    label: result
+    for label, result in segment_evaluations.items()
+    if isinstance(result, dict)
+    and any(isinstance(rows, list) and rows for rows in result.values())
+}
+if available_segment_evaluations:
+    segment_strategy = st.selectbox(
+        "Segment evaluation", list(available_segment_evaluations)
+    )
+    selected_segments = available_segment_evaluations[segment_strategy]
+    segment_dimension = st.selectbox(
+        "Segment dimension",
+        [dimension for dimension, rows in selected_segments.items() if rows],
+    )
+    segment_rows = selected_segments[segment_dimension]
+    segment_table = pd.DataFrame(
+        [
+            {
+                "Segment": row["segment"],
+                "Rows": row["count"],
+                "Churn rate": row["churn_rate"],
+                "Brier score": row["brier_score"],
+                "ECE": row["expected_calibration_error"],
+            }
+            for row in segment_rows
+        ]
+    )
+    st.dataframe(segment_table, use_container_width=True, hide_index=True)
+    chosen_segment = st.selectbox(
+        "Segment reliability detail",
+        [row["segment"] for row in segment_rows],
+    )
+    selected_row = next(
+        row for row in segment_rows if row["segment"] == chosen_segment
+    )
+    reliability = pd.DataFrame(selected_row["bins"]).rename(
+        columns={
+            "mean_predicted_probability": "Mean predicted probability",
+            "observed_event_rate": "Observed event rate",
+        }
+    )
+    reliability["Perfect calibration"] = reliability[
+        "Mean predicted probability"
+    ]
+    st.metric(
+        "Segment ECE",
+        f"{selected_row['expected_calibration_error']:.4f}",
+    )
+    st.line_chart(
+        reliability,
+        x="Mean predicted probability",
+        y=["Observed event rate", "Perfect calibration"],
+    )
+    st.caption(
+        "Segments below 30 observations are omitted. Small subgroup estimates "
+        "can still be noisy; these diagnostics do not establish causality or "
+        "prove fairness. Review sample counts and uncertainty before acting."
+    )
+else:
+    st.info(
+        "No sufficiently large customer segments are available in the metrics artifact."
+    )
+
+st.divider()
 st.subheader("Monitoring history")
 st.caption(f"Monitoring history: {DEFAULT_DB_PATH}")
 runs = load_monitoring_runs(DEFAULT_DB_PATH, limit=500)
