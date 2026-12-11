@@ -29,7 +29,7 @@ flowchart TD
 ## Model development
 
 - The synthetic generator creates repeated monthly snapshots for stable customer IDs. The target marks whether a simulated churn event occurs within 90 days after the snapshot. Snapshots after a churn event and snapshots without a fully matured outcome window are excluded. Records are ordered by distinct snapshot date and split into chronological 60% training, 20% validation, and 20% test windows; records sharing a date stay together. Customers may appear in more than one temporal partition, which evaluates future predictions for an evolving observed customer population rather than generalization to entirely unseen customers.
-- A separate customer-group train/validation/test splitter keeps all snapshots for a customer in one partition. This estimates performance on customers absent from model fitting, but does not impose chronological separation. Choose the split according to the intended deployment question and report the distinction explicitly.
+- Training now fits and evaluates two independent models: one with chronological windows for future-period performance, and one with customer-group partitions for unseen-customer generalization. Each model selects its own F1 threshold on its validation partition and reports metrics only on its corresponding test partition. The serialized inference artifact is the temporal model; the group model is an evaluation comparator, not the deployed artifact.
 ## Two distinct monitoring questions
 
 ### Input data drift
