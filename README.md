@@ -32,9 +32,9 @@ The long-term vision is broader than a binary churn classifier: it is a **Custom
 - Longitudinal risk trajectory utility (increasing / stable / decreasing) across customer snapshots.
 - Behavioral peer lookup using scaled numeric and one-hot categorical features, with optional historical outcomes.
 - Input feature-distribution drift monitoring using PSI, with configurable warning/critical thresholds and missingness tracking.
-- Delayed-label performance monitoring by prediction cohort: ROC-AUC, PR-AUC, Brier score, precision, recall, F1, churn prevalence, and prediction rate.
+- Delayed-label performance monitoring by prediction cohort: ROC-AUC, PR-AUC, Brier score, precision, recall, F1, churn prevalence, and prediction rate. The earliest-versus-latest labeled cohort comparison flags configurable metric deterioration heuristics only when both endpoint periods meet a 30-row minimum.
 - SQLite persistence for monitoring snapshots, with API endpoints to record and retrieve monitoring history.
-- Streamlit dashboard for overall and subgroup probability calibration (contract type and fixed product-usage bands), temporal and unseen-customer reliability curves, monitoring run history, delayed-label performance trends, and latest feature-drift details.
+- Streamlit dashboard for overall and subgroup probability calibration (contract type and fixed product-usage bands), temporal and unseen-customer reliability curves, monitoring run history, delayed-label performance trends and endpoint-cohort deterioration signals, and latest feature-drift details.
 - Request validation, unit tests, Docker, and GitHub Actions CI.
 
 ## Per-customer intelligence report
@@ -94,7 +94,7 @@ Training writes `artifacts/churn_model.joblib` and `artifacts/metrics.json`, and
 - A separate customer-group split is available to keep every customer in exactly one partition. It estimates generalization to unseen customers, a different question from future-period performance for an evolving population. The two split strategies should not be conflated; the group split does not enforce chronological separation.
 ## API example
 
-POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/feature-drift` accepts non-empty `reference_rows` and `current_rows`, calculates PSI/missingness, and persists the result automatically. POST `/monitoring/performance` accepts `prediction_rows` with prediction dates, probabilities, and observed binary outcomes, calculates delayed-label metrics, and persists the result automatically. POST `/monitoring/runs` remains available to store an already-computed result; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
+POST `/predict` returns a churn probability and illustrative risk band. POST `/report` accepts the customer feature payload plus optional `customer_id` and `context_events`. It returns the estimate, top five signed feature contributions, a structured qualitative-context summary, and a business-readable Markdown report. Context events are kept separate from the model input and do not alter the probability. POST `/trajectory` accepts a customer ID and dated churn-probability snapshots, then summarizes whether estimated risk is increasing, stable, or decreasing. POST `/monitoring/feature-drift` accepts non-empty `reference_rows` and `current_rows`, calculates PSI/missingness, and persists the result automatically. POST `/monitoring/performance` accepts `prediction_rows` with prediction dates, probabilities, and observed binary outcomes, calculates delayed-label metrics plus an earliest-versus-latest cohort comparison, and persists the result automatically. The comparison requires at least 30 labeled rows in each endpoint period and uses review heuristics (ROC-AUC drop >= 0.05, Brier increase >= 0.02, F1 drop >= 0.05), not statistical significance tests. POST `/monitoring/runs` remains available to store an already-computed result; GET `/monitoring/runs` retrieves recent records, optionally filtered by monitor type.
 
 Example request body:
 
@@ -120,7 +120,7 @@ Risk bands are illustrative defaults, not business-approved intervention thresho
 - [ ] Customer-health states and proactive playbooks for both at-risk and healthy customers.
 - [ ] Optional, validated feature engineering from structured meeting signals with point-in-time leakage controls.
 - [x] Initial input data-drift monitoring using PSI and missingness rates.
-- [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month.
+- [x] Delayed performance monitoring using matured ground-truth outcomes, grouped by prediction month, with heuristic earliest-versus-latest cohort deterioration signals (not a concept-drift proof).
 - [x] Local SQLite persistence and API endpoints for monitoring history.
 - [x] Streamlit dashboard with temporal and unseen-customer reliability curves, ECE, subgroup calibration diagnostics by contract type and product-usage band, monitoring history, performance trends, and latest drift details.
 - [x] Reproducible synthetic monitoring demo that calculates and persists feature drift and delayed-label performance from a trained model.
