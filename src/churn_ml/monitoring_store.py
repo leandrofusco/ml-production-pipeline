@@ -67,6 +67,26 @@ def initialize_monitoring_store(db_path: str | Path = DEFAULT_DB_PATH) -> None:
             "CREATE INDEX IF NOT EXISTS idx_monitoring_alerts_status "
             "ON monitoring_alerts(status, severity)"
         )
+        connection.execute(
+            """
+            CREATE TABLE IF NOT EXISTS monitoring_notification_outbox (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                alert_key TEXT NOT NULL,
+                run_id INTEGER NOT NULL,
+                payload_json TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'pending',
+                attempts INTEGER NOT NULL DEFAULT 0,
+                last_error TEXT,
+                created_at TEXT NOT NULL,
+                sent_at TEXT,
+                UNIQUE(alert_key, run_id)
+            )
+            """
+        )
+        connection.execute(
+            "CREATE INDEX IF NOT EXISTS idx_notification_outbox_status "
+            "ON monitoring_notification_outbox(status, id)"
+        )
 
 
 def save_monitoring_run(
@@ -144,6 +164,27 @@ def _update_alerts(
                 (timestamp, run_id, alert_key),
             )
     for alert_key, (severity, title) in current.items():
+        previous = connection.execute(
+            "SELECT status FROM monitoring_alerts WHERE alert_key = ?",
+            (alert_key,),
+        ).fetchone()
+        if previous is None or previous[0] == "resolved":
+            event_payload = {
+                "alert_key": alert_key,
+                "monitor_type": monitor_type,
+                "severity": severity,
+                "title": title,
+                "run_id": run_id,
+                "occurred_at": timestamp,
+            }
+            connection.execute(
+                """
+                INSERT OR IGNORE INTO monitoring_notification_outbox
+                    (alert_key, run_id, payload_json, status, created_at)
+                VALUES (?, ?, ?, 'pending', ?)
+                """,
+                (alert_key, run_id, json.dumps(event_payload), timestamp),
+            )
         connection.execute(
             """
             INSERT INTO monitoring_alerts
@@ -236,3 +277,63 @@ def load_monitoring_runs(
         }
         for row in rows
     ]
+
+
+def load_pending_notifications(
+    db_path: str | Path = DEFAULT_DB_PATH,
+    *,
+    limit: int = 100,
+) -> list[dict[str, Any]]:
+    """Return pending alert-transition events in insertion order."""
+    if limit < 1 or limit > 1000:
+        raise ValueError("limit must be between 1 and 1000")
+    path = Path(db_path)
+    if not path.exists():
+        return []
+    initialize_monitoring_store(path)
+    with sqlite3.connect(path) as connection:
+        rows = connection.execute(
+            """
+            SELECT id, alert_key, run_id, payload_json, attempts
+            FROM monitoring_notification_outbox
+            WHERE status = 'pending'
+            ORDER BY id
+            LIMIT ?
+            """,
+            (limit,),
+        ).fetchall()
+    return [
+        {"id": row[0], "alert_key": row[1], "run_id": row[2],
+         "payload": json.loads(row[3]), "attempts": row[4]}
+        for row in rows
+    ]
+
+
+def update_notification_delivery(
+    event_id: int,
+    *,
+    db_path: str | Path = DEFAULT_DB_PATH,
+    error: str | None = None,
+) -> None:
+    """Record delivery success or retain a failed event for a later retry."""
+    initialize_monitoring_store(db_path)
+    with sqlite3.connect(db_path) as connection:
+        if error is None:
+            connection.execute(
+                """
+                UPDATE monitoring_notification_outbox
+                SET status = 'sent', attempts = attempts + 1,
+                    sent_at = ?, last_error = NULL
+                WHERE id = ?
+                """,
+                (datetime.now(timezone.utc).isoformat(), event_id),
+            )
+        else:
+            connection.execute(
+                """
+                UPDATE monitoring_notification_outbox
+                SET attempts = attempts + 1, last_error = ?
+                WHERE id = ? AND status = 'pending'
+                """,
+                (error[:1000], event_id),
+            )
