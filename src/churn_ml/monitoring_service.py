@@ -8,6 +8,7 @@ import pandas as pd
 
 from churn_ml.monitoring import detect_feature_drift
 from churn_ml.monitoring_store import save_monitoring_run
+from churn_ml.notifications import dispatch_pending_alert_notifications
 from churn_ml.performance_monitoring import evaluate_delayed_performance
 
 
@@ -26,6 +27,7 @@ def run_and_store_feature_drift(
         if db_path is None
         else save_monitoring_run("feature_drift", result, db_path)
     )
+    dispatch_pending_alert_notifications(Path("artifacts/monitoring_history.db") if db_path is None else db_path)
     return {"run_id": run_id, "monitor_type": "feature_drift", "result": result}
 
 
@@ -46,6 +48,7 @@ def run_and_store_delayed_performance(
         if db_path is None
         else save_monitoring_run("delayed_performance", result, db_path)
     )
+    dispatch_pending_alert_notifications(Path("artifacts/monitoring_history.db") if db_path is None else db_path)
     return {
         "run_id": run_id,
         "monitor_type": "delayed_performance",
