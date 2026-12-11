@@ -97,14 +97,86 @@ def evaluate_delayed_performance(
         if not labeled.empty
         else None
     )
+    performance_change = compare_first_and_latest_periods(periods)
     return {
         "labeled_rows": int(len(labeled)),
         "unlabeled_rows": int(len(data) - len(labeled)),
         "overall": overall,
         "by_period": periods,
+        "performance_change": performance_change,
         "interpretation": (
             "Performance is measured only on predictions with observed outcomes. "
             "Periods are assigned by prediction date; recent cohorts may be incomplete "
             "because churn labels arrive after a maturity window."
+        ),
+    }
+
+
+def compare_first_and_latest_periods(
+    periods: list[dict[str, Any]],
+    *,
+    min_rows: int = 30,
+    roc_auc_drop_threshold: float = 0.05,
+    brier_increase_threshold: float = 0.02,
+    f1_drop_threshold: float = 0.05,
+) -> dict[str, Any]:
+    """Compare earliest and latest labeled cohorts as a performance-change signal.
+
+    Thresholds are review heuristics, not statistical significance tests. A
+    deterioration signal does not identify concept drift or establish causality.
+    """
+    if min_rows < 1:
+        raise ValueError("min_rows must be positive")
+    if not periods:
+        return {"status": "insufficient_data", "reason": "no_labeled_periods"}
+
+    reference, current = periods[0], periods[-1]
+    result: dict[str, Any] = {
+        "reference_period": reference["period"],
+        "current_period": current["period"],
+        "reference_rows": reference["rows"],
+        "current_rows": current["rows"],
+        "min_rows_per_period": min_rows,
+        "thresholds": {
+            "roc_auc_drop": roc_auc_drop_threshold,
+            "brier_increase": brier_increase_threshold,
+            "f1_drop": f1_drop_threshold,
+        },
+    }
+    if reference["rows"] < min_rows or current["rows"] < min_rows:
+        return {
+            **result,
+            "status": "insufficient_data",
+            "reason": "period_below_minimum_sample_size",
+            "deltas": {},
+            "signals": [],
+        }
+
+    deltas = {
+        metric: (
+            current[metric] - reference[metric]
+            if current.get(metric) is not None and reference.get(metric) is not None
+            else None
+        )
+        for metric in ("roc_auc", "brier_score", "f1")
+    }
+    signals = []
+    if deltas["roc_auc"] is not None and deltas["roc_auc"] <= -roc_auc_drop_threshold:
+        signals.append("roc_auc_decreased")
+    if deltas["brier_score"] is not None and deltas["brier_score"] >= brier_increase_threshold:
+        signals.append("brier_score_increased")
+    if deltas["f1"] is not None and deltas["f1"] <= -f1_drop_threshold:
+        signals.append("f1_decreased")
+
+    return {
+        **result,
+        "status": "review_required" if signals else "no_threshold_breach",
+        "deltas": deltas,
+        "signals": signals,
+        "interpretation": (
+            "Heuristic comparison of the earliest and latest labeled prediction "
+            "cohorts. A performance change can be consistent with concept drift, "
+            "but does not prove it; investigate data quality, seasonality, label "
+            "maturity, population mix, and label-definition changes."
         ),
     }
