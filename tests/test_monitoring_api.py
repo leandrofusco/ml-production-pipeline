@@ -43,3 +43,11 @@ def test_monitoring_run_endpoint_rejects_unknown_type():
         json={"monitor_type": "unknown", "result": {}},
     )
     assert response.status_code == 422
+
+
+def test_monitoring_alert_endpoint_filters_active_alerts(monkeypatch):
+    expected = [{"alert_key": "feature_drift:usage", "status": "active"}]
+    monkeypatch.setattr(api, "load_monitoring_alerts", lambda status=None, limit=100: expected)
+    response = client.get("/monitoring/alerts?status=active")
+    assert response.status_code == 200
+    assert response.json() == {"alerts": expected}
